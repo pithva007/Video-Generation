@@ -9,6 +9,9 @@ from backend.app.core.config import settings
 from backend.app.providers.local_storage import LocalStorageProvider
 from backend.app.providers.s3_storage import S3StorageProvider
 from backend.app.providers.celery_queue import CeleryQueueProvider
+from backend.app.providers.anthropic_llm import AnthropicLLMProvider
+from backend.app.providers.tavily_research import TavilyResearchProvider
+from backend.app.providers.asset_source import PexelsAssetSourceProvider
 from backend.app.services.auth import AuthenticationService
 from backend.app.services.user import UserService
 from backend.app.services.project import ProjectService
@@ -20,6 +23,7 @@ from backend.app.services.configuration import ConfigurationService
 from backend.app.services.validation import ValidationService
 from backend.app.services.job_state_machine import JobStateMachine
 from backend.app.services.capacity import CapacityService
+from backend.app.services.research_orchestrator import ResearchOrchestrator
 from backend.app.models.user import User
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
@@ -95,6 +99,27 @@ def get_job_state_machine(db: Session = Depends(get_db)) -> JobStateMachine:
 
 def get_capacity_service(db: Session = Depends(get_db)) -> CapacityService:
     return CapacityService(db)
+
+
+def get_llm_provider() -> AnthropicLLMProvider:
+    return AnthropicLLMProvider()
+
+
+def get_research_provider() -> TavilyResearchProvider:
+    return TavilyResearchProvider()
+
+
+def get_asset_source_provider() -> PexelsAssetSourceProvider:
+    return PexelsAssetSourceProvider()
+
+
+def get_research_orchestrator(
+    db: Session = Depends(get_db),
+    llm: AnthropicLLMProvider = Depends(get_llm_provider),
+    research: TavilyResearchProvider = Depends(get_research_provider),
+    asset_source: PexelsAssetSourceProvider = Depends(get_asset_source_provider)
+) -> ResearchOrchestrator:
+    return ResearchOrchestrator(db, llm, research, asset_source)
 
 
 def get_active_workspace(

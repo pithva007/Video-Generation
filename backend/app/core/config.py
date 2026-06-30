@@ -29,7 +29,7 @@ class Settings(BaseSettings):
 
     # Directories
     FFMPEG_PATH: str = "/usr/bin/ffmpeg"
-    FFPROBE_PATH: str = "/usr/bin/ffprobe"
+    FFPROBE_PATH: str = "/usr/probe"
     TEMP_DIRECTORY: str = "./temp"
     OUTPUT_DIRECTORY: str = "./storage/outputs"
     UPLOAD_DIRECTORY: str = "./storage/uploads"
@@ -40,10 +40,23 @@ class Settings(BaseSettings):
 
     # External Provider Keys
     OPENAI_API_KEY: Optional[str] = None
+    ANTHROPIC_API_KEY: Optional[str] = None
     QWEN_API_KEY: Optional[str] = None
     TAVILY_API_KEY: Optional[str] = None
+    PEXELS_API_KEY: Optional[str] = None
     REPLICATE_API_TOKEN: Optional[str] = None
     ELEVENLABS_API_KEY: Optional[str] = None
+
+    # Cost Calculation Token Rates (per 1k tokens)
+    LLM_PROMPT_TOKEN_RATE: float = 0.015  # e.g., $0.015/1k tokens
+    LLM_COMPLETION_TOKEN_RATE: float = 0.075  # e.g., $0.075/1k tokens
+    
+    # Redis TTL defaults (in seconds)
+    TTL_FACT: int = 2592000          # 30 days
+    TTL_STATISTIC: int = 2592000     # 30 days
+    TTL_REFERENCE_URL: int = 1209600 # 14 days
+    TTL_IMAGE: int = 604800          # 7 days
+    TTL_VIDEO_CLIP: int = 604800     # 7 days
 
     # Logging
     LOG_LEVEL: str = "INFO"

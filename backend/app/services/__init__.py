@@ -19,6 +19,7 @@ from backend.app.services.health import HealthService
 from backend.app.services.configuration import ConfigurationService
 from backend.app.services.job_state_machine import JobStateMachine, ALLOWED_TRANSITIONS
 from backend.app.services.capacity import CapacityService
+from backend.app.services.research_orchestrator import ResearchOrchestrator
 
 __all__ = [
     "PlannerService",
@@ -43,4 +44,5 @@ __all__ = [
     "JobStateMachine",
     "ALLOWED_TRANSITIONS",
     "CapacityService",
+    "ResearchOrchestrator",
 ]

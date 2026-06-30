@@ -132,3 +132,21 @@ Before approving any Pull Request, ensure it meets the following criteria:
 * [ ] Does the code pass type checks (`mypy`) and linter checks (`ruff`)?
 * [ ] Are all new environment variables documented in `.env.example`?
 * [ ] No secret keys or credentials are committed to the codebase.
+
+---
+
+## 8. Phase 4 - Research Stage Implementation Notes
+
+In Phase 4, we replaced the research stage Celery stub with concrete business logic:
+
+### Chosen Providers
+1. **LLM Provider**: `AnthropicLLMProvider` (connecting to Anthropic's Claude Messages API). Utilized for keyword extraction, query generation, and fact/statistic summarization.
+2. **Search Provider**: `TavilyResearchProvider` (connecting to Tavily's Search API). Chosen for its optimized scraping-free web search retrieval.
+3. **Asset Source Provider**: `PexelsAssetSourceProvider` (connecting to Pexels' stock media API).
+   - *Why Pexels?* Pexels exposes a clean, named, and fully licensed stock photo and video endpoint. All results retrieved from the Pexels search API carry a explicit, confirmed license status, satisfying the core copyright compliance requirement. We strictly reject arbitrary web scraping/unlicensed search engines.
+
+### Key Logic & Caching
+* **Topic Hashing**: Standardized under `docs/research-caching.md` using entity keywords, alphabetical sorting, punctuation stripping, and SHA-256 digests.
+* **Redis Caching**: Cache hits reconstruct `ResearchArtifact` rows per-job, mapping a `CostLedger` entry with `actual_cost = 0` to denote cache reuse.
+* **Gap Tracking**: Logs warning markers (`research_gap`) when keywords do not yield any valid licensed assets from Pexels, leaving placeholders for future generative models in Phase 5 and 6 to resolve.
+

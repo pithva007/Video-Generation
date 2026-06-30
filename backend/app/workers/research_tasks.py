@@ -1,8 +1,13 @@
 import logging
+import asyncio
 from typing import Any, Dict
 from backend.app.workers.celery_app import celery_app
 from backend.app.core.database import SessionLocal
 from backend.app.services.job_state_machine import JobStateMachine, JobStatus
+from backend.app.providers.anthropic_llm import AnthropicLLMProvider
+from backend.app.providers.tavily_research import TavilyResearchProvider
+from backend.app.providers.asset_source import PexelsAssetSourceProvider
+from backend.app.services.research_orchestrator import ResearchOrchestrator
 
 logger = logging.getLogger(__name__)
 
@@ -12,7 +17,7 @@ RETRY_DELAY = 60
 
 @celery_app.task(bind=True, max_retries=MAX_RETRIES, default_retry_delay=RETRY_DELAY)
 def research_script_task(self, job_id: str, project_id: str) -> Dict[str, Any]:
-    """Celery task executing background subject research.
+    """Celery task executing background subject research and licensed stock asset discovery.
 
     Queue:
         research (CPU-bound)
@@ -21,30 +26,22 @@ def research_script_task(self, job_id: str, project_id: str) -> Dict[str, Any]:
     state_machine = JobStateMachine(db)
     
     try:
-        # Transition job status to researching
-        state_machine.transition_to(
-            job_id=job_id,
-            to_status=JobStatus.RESEARCHING,
-            worker_name=self.request.hostname
-        )
+        # Resolve providers
+        llm = AnthropicLLMProvider()
+        research = TavilyResearchProvider()
+        asset_source = PexelsAssetSourceProvider()
         
-        # Stub raising NotImplementedError for Phase 4
-        raise NotImplementedError("Research agent scraping is implemented in Phase 4.")
-
-    except NotImplementedError as e:
-        # Non-retryable design constraint error
-        logger.error(f"Stub task executed: {e}")
-        state_machine.transition_to(
-            job_id=job_id,
-            to_status=JobStatus.FAILED,
-            reason=f"NotImplementedError: {str(e)}",
-            worker_name=self.request.hostname
-        )
+        # Instantiate Orchestrator
+        orchestrator = ResearchOrchestrator(db, llm, research, asset_source)
+        
+        # Bridge the async orchestrator execution synchronously
+        asyncio.run(orchestrator.run_research(job_id))
+        
         db.close()
-        raise e
-        
+        return {"status": "success", "job_id": job_id}
+
     except Exception as exc:
-        # Retry logic for network timeouts
+        logger.error(f"Error executing research task for job {job_id}: {exc}")
         db.close()
         try:
             self.retry(exc=exc)
@@ -55,7 +52,7 @@ def research_script_task(self, job_id: str, project_id: str) -> Dict[str, Any]:
             state_machine_fail.transition_to(
                 job_id=job_id,
                 to_status=JobStatus.FAILED,
-                reason=f"Max retries exhausted: {str(exc)}",
+                reason=f"Max retries exhausted in Celery: {str(exc)}",
                 worker_name=self.request.hostname
             )
             db_fail.close()
