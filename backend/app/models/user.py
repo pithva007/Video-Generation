@@ -35,6 +35,7 @@ class APIKey(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    workspace_id = Column(UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
     key_hash = Column(String(64), nullable=False, index=True)
     name = Column(String(100), nullable=False)
     is_deleted = Column(Boolean, default=False, nullable=False)
@@ -44,6 +45,8 @@ class APIKey(Base):
 
     # Relationships
     user = relationship("User", back_populates="api_keys")
+    workspace = relationship("Workspace", back_populates="api_keys")
+
 
 
 class Settings(Base):

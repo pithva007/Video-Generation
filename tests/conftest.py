@@ -9,6 +9,7 @@ from backend.app.core.database import get_db
 from backend.app.api.dependencies import get_current_user
 from backend.app.models.base import Base
 from backend.app.models.user import User, Settings
+from backend.app.models.workspace import Organization, Workspace, WorkspaceMembership, WorkspaceRole
 
 # Setup in-memory SQLite database engine for testing
 SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
@@ -39,9 +40,25 @@ def db_session() -> Generator[Session, None, None]:
 
 @pytest.fixture
 def client(db_session: Session) -> Generator[TestClient, None, None]:
-    """Provides a FastAPI TestClient with database session overrides and default authenticated mock user."""
-    # Seed mock user for route authentication
+    """Provides a FastAPI TestClient with database session overrides and default authenticated mock user/workspace."""
     mock_user_id = UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfa")
+    mock_workspace_id = UUID("028f9d0c-a33f-7e04-8b65-68a529e71dfb")
+    mock_org_id = UUID("038f9d0c-a33f-7e04-8b65-68a529e71dfc")
+
+    # Seed mock organization and workspace
+    org = db_session.get(Organization, mock_org_id)
+    if not org:
+        org = Organization(id=mock_org_id, name="Test Organization")
+        db_session.add(org)
+        db_session.commit()
+
+    workspace = db_session.get(Workspace, mock_workspace_id)
+    if not workspace:
+        workspace = Workspace(id=mock_workspace_id, organization_id=mock_org_id, name="Test Workspace")
+        db_session.add(workspace)
+        db_session.commit()
+
+    # Seed mock user for route authentication
     user = db_session.get(User, mock_user_id)
     if not user:
         user = User(
@@ -59,6 +76,20 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
         db_session.add(settings_obj)
         db_session.commit()
 
+    # Seed membership
+    membership = db_session.query(WorkspaceMembership).filter_by(
+        workspace_id=mock_workspace_id,
+        user_id=mock_user_id
+    ).first()
+    if not membership:
+        membership = WorkspaceMembership(
+            workspace_id=mock_workspace_id,
+            user_id=mock_user_id,
+            role=WorkspaceRole.OWNER
+        )
+        db_session.add(membership)
+        db_session.commit()
+
     def _get_test_db():
         try:
             yield db_session
@@ -68,7 +99,8 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
     app.dependency_overrides[get_db] = _get_test_db
     app.dependency_overrides[get_current_user] = lambda: user
     
-    with TestClient(app) as c:
+    # Configure client to include workspace headers by default
+    with TestClient(app, headers={"x-workspace-id": str(mock_workspace_id)}) as c:
         yield c
         
     app.dependency_overrides.clear()

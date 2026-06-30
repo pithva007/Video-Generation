@@ -15,6 +15,16 @@ Extract context, visual styles, historical details, and factual information from
 * **Retry Strategy**: Exponential backoff with jitter on network requests. Max 3 retries.
 * **Future Improvements**: RAG pipeline connecting local knowledge repositories or specific YouTube transcripts as structural references.
 
+### Caching Contract
+To prevent redundant web scraping operations, the Research module implements Redis-backed caching using the following conventions:
+* **Key Pattern**: `research:{topic_hash}:{artifact_type}`
+  - `{topic_hash}`: SHA-256 hash of the lowercase, trimmed, alphabetically sorted keyword tokens representing the research query.
+  - `{artifact_type}`: The target `ArtifactType` value (e.g., `fact`, `statistic`, `image`).
+* **TTL Policy Defaults**:
+  - `statistic` / `fact`: 30 days (2,592,000 seconds) - static information decays slowly.
+  - `reference_url`: 14 days (1,209,600 seconds).
+  - `image` / `video_clip`: 7 days (604,800 seconds) - visual trends require periodic updates.
+
 ---
 
 ## 2. Planning Module

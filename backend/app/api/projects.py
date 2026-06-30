@@ -6,7 +6,7 @@ from backend.app.schemas.download import DownloadResponse
 from backend.app.services.project import ProjectService
 from backend.app.services.storage import StorageService
 from backend.app.models.user import User
-from backend.app.api.dependencies import get_current_user, get_project_service, get_storage_service
+from backend.app.api.dependencies import get_current_user, get_project_service, get_storage_service, get_active_workspace
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -14,11 +14,13 @@ router = APIRouter(prefix="/projects", tags=["projects"])
 async def create_project(
     payload: ProjectCreate, 
     current_user: User = Depends(get_current_user),
+    workspace_id: UUID = Depends(get_active_workspace),
     project_service: ProjectService = Depends(get_project_service)
 ) -> ProjectResponse:
-    """Instantiates a new short-form video generation project workspace."""
+    """Instantiates a new short-form video generation project workspace scoped to the active workspace."""
     return await project_service.create_project(
-        user_id=current_user.id,
+        user_id=str(current_user.id),
+        workspace_id=str(workspace_id),
         title=payload.title,
         script=payload.script,
         duration=payload.duration,
@@ -32,11 +34,12 @@ async def list_projects(
     limit: int = Query(100, ge=1, le=100),
     search: Optional[str] = Query(None),
     current_user: User = Depends(get_current_user),
+    workspace_id: UUID = Depends(get_active_workspace),
     project_service: ProjectService = Depends(get_project_service)
 ) -> List[ProjectListItem]:
-    """Retrieves list profiles of projects owned by user with search and pagination features."""
+    """Retrieves list profiles of projects within the active workspace with search and pagination."""
     return await project_service.list_projects(
-        user_id=current_user.id,
+        workspace_id=str(workspace_id),
         skip=skip,
         limit=limit,
         search=search
@@ -46,45 +49,54 @@ async def list_projects(
 async def get_project(
     project_id: UUID,
     current_user: User = Depends(get_current_user),
+    workspace_id: UUID = Depends(get_active_workspace),
     project_service: ProjectService = Depends(get_project_service)
 ) -> ProjectResponse:
-    """Retrieves full config and status values for a targeted project ID."""
-    return await project_service.get_project(str(project_id), current_user.id)
+    """Retrieves full config and status values for a project ID within the active workspace."""
+    return await project_service.get_project(str(project_id), str(workspace_id))
 
 @router.patch("/{project_id}", response_model=ProjectResponse)
 async def update_project(
     project_id: UUID,
     payload: ProjectUpdate,
     current_user: User = Depends(get_current_user),
+    workspace_id: UUID = Depends(get_active_workspace),
     project_service: ProjectService = Depends(get_project_service)
 ) -> ProjectResponse:
-    """Updates config details (aspect ratio, title, script) of workspace."""
+    """Updates config details (aspect ratio, title, script) of workspace project."""
     update_data = payload.dict(exclude_unset=True)
     if not update_data:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No update parameters provided."
         )
-    return await project_service.update_project(str(project_id), current_user.id, update_data)
+    return await project_service.update_project(
+        project_id=str(project_id),
+        workspace_id=str(workspace_id),
+        user_id=str(current_user.id),
+        update_data=update_data
+    )
 
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_project(
     project_id: UUID,
     current_user: User = Depends(get_current_user),
+    workspace_id: UUID = Depends(get_active_workspace),
     project_service: ProjectService = Depends(get_project_service)
 ) -> None:
     """Soft-deletes target project workspace, purging subsequent records."""
-    await project_service.delete_project(str(project_id), current_user.id)
+    await project_service.delete_project(str(project_id), str(workspace_id), str(current_user.id))
 
 @router.get("/{project_id}/download", response_model=DownloadResponse)
 async def get_project_download_link(
     project_id: UUID,
     current_user: User = Depends(get_current_user),
+    workspace_id: UUID = Depends(get_active_workspace),
     project_service: ProjectService = Depends(get_project_service),
     storage_service: StorageService = Depends(get_storage_service)
 ) -> DownloadResponse:
     """Generates an expiring presigned storage URL to fetch completed MP4 file."""
-    project = await project_service.get_project(str(project_id), current_user.id)
+    project = await project_service.get_project(str(project_id), str(workspace_id))
     if project.status != "RENDERED":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

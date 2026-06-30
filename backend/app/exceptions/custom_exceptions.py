@@ -113,3 +113,15 @@ class ExternalServiceError(BaseAppException):
             status_code=502,
             details=details
         )
+
+
+class InvalidStateTransitionError(BaseAppException):
+    """Exception raised when a job state transition violates the state machine rules."""
+    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            error_code="INVALID_STATE_TRANSITION",
+            status_code=400,
+            details=details
+        )
+

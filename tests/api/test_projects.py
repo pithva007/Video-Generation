@@ -35,13 +35,14 @@ def test_create_project_endpoint_validation_error(client: TestClient):
 
 
 def test_get_project_download_link(client: TestClient, db_session: Session):
-    # Register a rendered project in the test session first
     mock_project_id = UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfa")
     mock_user_id = UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfa")
+    mock_workspace_id = UUID("028f9d0c-a33f-7e04-8b65-68a529e71dfb")
     
     project = Project(
         id=mock_project_id,
         user_id=mock_user_id,
+        workspace_id=mock_workspace_id,
         title="Test Project",
         script="Script details...",
         duration=30.0,

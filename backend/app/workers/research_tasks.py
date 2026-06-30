@@ -1,28 +1,62 @@
+import logging
 from typing import Any, Dict
 from backend.app.workers.celery_app import celery_app
+from backend.app.core.database import SessionLocal
+from backend.app.services.job_state_machine import JobStateMachine, JobStatus
 
-@celery_app.task(bind=True, max_retries=3, default_retry_delay=60)
-def research_script_task(self, project_id: str, title: str, script: str) -> Dict[str, Any]:
-    """Celery task executing background research on title/script topics.
+logger = logging.getLogger(__name__)
+
+# Retry configurations loaded from settings
+MAX_RETRIES = 3
+RETRY_DELAY = 60
+
+@celery_app.task(bind=True, max_retries=MAX_RETRIES, default_retry_delay=RETRY_DELAY)
+def research_script_task(self, job_id: str, project_id: str) -> Dict[str, Any]:
+    """Celery task executing background subject research.
 
     Queue:
         research (CPU-bound)
-
-    Args:
-        self: Celery Task reference.
-        project_id: Reference project target ID.
-        title: Project title text.
-        script: Project script transcript.
-
-    Returns:
-        Dict detailing research status and text outputs.
     """
+    db = SessionLocal()
+    state_machine = JobStateMachine(db)
+    
     try:
-        # Injected services will execute queries
-        return {
-            "status": "COMPLETED",
-            "project_id": project_id,
-            "research_context": f"Research context placeholder for: {title}"
-        }
+        # Transition job status to researching
+        state_machine.transition_to(
+            job_id=job_id,
+            to_status=JobStatus.RESEARCHING,
+            worker_name=self.request.hostname
+        )
+        
+        # Stub raising NotImplementedError for Phase 4
+        raise NotImplementedError("Research agent scraping is implemented in Phase 4.")
+
+    except NotImplementedError as e:
+        # Non-retryable design constraint error
+        logger.error(f"Stub task executed: {e}")
+        state_machine.transition_to(
+            job_id=job_id,
+            to_status=JobStatus.FAILED,
+            reason=f"NotImplementedError: {str(e)}",
+            worker_name=self.request.hostname
+        )
+        db.close()
+        raise e
+        
     except Exception as exc:
-        raise self.retry(exc=exc)
+        # Retry logic for network timeouts
+        db.close()
+        try:
+            self.retry(exc=exc)
+        except Exception as retry_exc:
+            # Transition to failed if max retries exceeded
+            db_fail = SessionLocal()
+            state_machine_fail = JobStateMachine(db_fail)
+            state_machine_fail.transition_to(
+                job_id=job_id,
+                to_status=JobStatus.FAILED,
+                reason=f"Max retries exhausted: {str(exc)}",
+                worker_name=self.request.hostname
+            )
+            db_fail.close()
+            raise retry_exc

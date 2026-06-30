@@ -1,3 +1,6 @@
+import hashlib
+from uuid import UUID
+from datetime import datetime, timezone
 from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
@@ -15,6 +18,8 @@ from backend.app.services.queue_service import QueueService
 from backend.app.services.health import HealthService
 from backend.app.services.configuration import ConfigurationService
 from backend.app.services.validation import ValidationService
+from backend.app.services.job_state_machine import JobStateMachine
+from backend.app.services.capacity import CapacityService
 from backend.app.models.user import User
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
@@ -82,3 +87,65 @@ def get_validation_service() -> ValidationService:
 
 def get_configuration_service() -> ConfigurationService:
     return ConfigurationService()
+
+
+def get_job_state_machine(db: Session = Depends(get_db)) -> JobStateMachine:
+    return JobStateMachine(db)
+
+
+def get_capacity_service(db: Session = Depends(get_db)) -> CapacityService:
+    return CapacityService(db)
+
+
+def get_active_workspace(
+    x_workspace_id: UUID = Header(..., description="Active Workspace ID Header"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+) -> UUID:
+    """Verifies that the authenticated user has access to the workspace specified in the headers.
+
+    Raises:
+        HTTPException (403): If membership validation fails.
+    """
+    from backend.app.models.workspace import WorkspaceMembership
+    from sqlalchemy import select
+
+    stmt = select(WorkspaceMembership).where(
+        WorkspaceMembership.workspace_id == x_workspace_id,
+        WorkspaceMembership.user_id == current_user.id
+    )
+    membership = db.execute(stmt).scalar_one_or_none()
+    if not membership:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User does not have access to the specified workspace."
+        )
+    return x_workspace_id
+
+
+def verify_api_key(
+    x_api_key: str = Header(..., description="Developer API Access Key"),
+    db: Session = Depends(get_db)
+) -> UUID:
+    """Validates developer API key hashes and returns the linked workspace ID.
+
+    Raises:
+        HTTPException (401): If key is invalid or expired.
+    """
+    from backend.app.repositories.api_key import api_key_repository
+
+    key_hash = hashlib.sha256(x_api_key.encode()).hexdigest()
+    api_key_record = api_key_repository.get_by_key_hash(db, key_hash)
+    if not api_key_record or api_key_record.is_deleted:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid API Key."
+        )
+
+    if api_key_record.expires_at and api_key_record.expires_at < datetime.now(timezone.utc):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="API Key has expired."
+        )
+
+    return api_key_record.workspace_id

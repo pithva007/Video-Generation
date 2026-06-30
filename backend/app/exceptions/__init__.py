@@ -9,6 +9,7 @@ from backend.app.exceptions.custom_exceptions import (
     DatabaseError,
     ConfigurationError,
     ExternalServiceError,
+    InvalidStateTransitionError,
 )
 
 __all__ = [
@@ -22,4 +23,5 @@ __all__ = [
     "DatabaseError",
     "ConfigurationError",
     "ExternalServiceError",
+    "InvalidStateTransitionError",
 ]

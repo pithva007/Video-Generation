@@ -231,3 +231,22 @@ To support generating hundreds of videos daily:
 * `storage/`: Mock S3 local bucket files (development only).
 * `temp/`: Temporary video assembly chunks (local folder ignored by git).
 * `prompts/`: Master prompt templates.
+
+---
+
+## 13. Concurrency & Throughput Math (250 Videos/Day)
+
+To support a business-level target SLA of **250 videos/day**, we establish the following computing throughput constraints:
+
+* **Production Assumptions**:
+  - Target Volume: $V = 250$ videos/day
+  - Processing Latency: $T = 6$ minutes per video (GPU-bound generation pipeline)
+  - Daily Total Compute Minutes: $250 \times 6 = 1500$ GPU minutes/day
+  - Single Worker Max Capacity: $24 \text{ hours} \times 60 \text{ minutes} = 1440$ compute minutes/day
+
+* **Concurrence Math**:
+  - Minimum Concurrent Workers: $\text{ceil}(1500 / 1440) = 1.04$ workers at $100\%$ theoretical load.
+  - Applying a **70% utilization safety buffer** to handle load spikes and scheduling overheads:
+    $$\text{Target Workers} = \text{ceil}\left(\frac{1.04}{0.70}\right) = 2 \text{ concurrent worker slots}$$
+  - We configure a baseline constraint of **3 concurrent worker execution slots** in the `WorkerCapacity` table for the GPU-bound `video` queue.
+

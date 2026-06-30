@@ -1,15 +1,79 @@
 import uuid
+from enum import Enum
 from datetime import datetime, timezone
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, Text, BigInteger, Boolean
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, Text, BigInteger, Boolean, Numeric, Enum as SQLEnum
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from backend.app.models.base import Base
+
+# --- Enums ---
+
+class SceneType(str, Enum):
+    HOOK = "hook"
+    BODY = "body"
+    CTA = "cta"
+
+
+class SceneStatus(str, Enum):
+    PLANNED = "planned"
+    ASSET_PENDING = "asset_pending"
+    ASSET_READY = "asset_ready"
+
+
+class ArtifactType(str, Enum):
+    IMAGE = "image"
+    VIDEO_CLIP = "video_clip"
+    FACT = "fact"
+    STATISTIC = "statistic"
+    REFERENCE_URL = "reference_url"
+
+
+class SourceType(str, Enum):
+    STOCK_LICENSED = "stock_licensed"
+    WEB_SCRAPED = "web_scraped"
+    GENERATED = "generated"
+    USER_UPLOADED = "user_uploaded"
+
+
+class LicenseStatus(str, Enum):
+    UNKNOWN = "unknown"
+    LICENSED = "licensed"
+    PUBLIC_DOMAIN = "public_domain"
+    FAIR_USE_CLAIMED = "fair_use_claimed"
+    RESTRICTED = "restricted"
+
+
+class AssetType(str, Enum):
+    IMAGE = "image"
+    VIDEO_CLIP = "video_clip"
+    VOICEOVER = "voiceover"
+    MUSIC = "music"
+    SUBTITLE_FILE = "subtitle_file"
+
+
+class AssetStatus(str, Enum):
+    PENDING = "pending"
+    GENERATED = "generated"
+    FAILED = "failed"
+
+
+class CostStage(str, Enum):
+    RESEARCH = "research"
+    PLANNING = "planning"
+    IMAGE_GEN = "image_gen"
+    video_gen = "video_gen"
+    VOICE_GEN = "voice_gen"
+    MUSIC_GEN = "music_gen"
+    RENDER = "render"
+
+# --- Models ---
 
 class Project(Base):
     __tablename__ = "projects"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    workspace_id = Column(UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
     title = Column(String(100), nullable=False)
     script = Column(Text, nullable=False)
     duration = Column(Float, nullable=False)
@@ -28,6 +92,7 @@ class Project(Base):
 
     # Relationships
     user = relationship("User", back_populates="projects")
+    workspace = relationship("Workspace", back_populates="projects")
     scenes = relationship("Scene", back_populates="project", cascade="all, delete-orphan")
     jobs = relationship("Job", back_populates="project", cascade="all, delete-orphan")
     assets = relationship("Asset", back_populates="project", cascade="all, delete-orphan")
@@ -39,20 +104,79 @@ class Scene(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     project_id = Column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
-    scene_index = Column(Integer, nullable=False)
-    narration_text = Column(Text, nullable=False)
-    visual_description = Column(Text, nullable=False)
+    job_id = Column(UUID(as_uuid=True), ForeignKey("jobs.id", ondelete="SET NULL"), nullable=True, index=True)
+    scene_index = Column(Integer, nullable=False)  # sequence_index
+    scene_type = Column(SQLEnum(SceneType, name="scene_type_enum"), default=SceneType.BODY, nullable=False)
+    script_excerpt = Column(Text, nullable=True)
+    narration_text = Column(Text, nullable=True)
+    visual_description = Column(Text, nullable=True)
     visual_prompt = Column(Text, nullable=True)
     subtitle_overlay = Column(String(255), nullable=True)
     voiceover_url = Column(String(512), nullable=True)
     video_url = Column(String(512), nullable=True)
     image_url = Column(String(512), nullable=True)
-    status = Column(String(20), default="PENDING", nullable=False)
+    status = Column(SQLEnum(SceneStatus, name="scene_status_enum"), default=SceneStatus.PLANNED, nullable=False)
+    duration_seconds = Column(Float, nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
     # Relationships
     project = relationship("Project", back_populates="scenes")
     assets = relationship("Asset", back_populates="scene")
+    job = relationship("Job", back_populates="scenes")
+    research_artifacts = relationship("ResearchArtifact", back_populates="scene", cascade="all, delete-orphan")
+    generated_assets = relationship("GeneratedAsset", back_populates="scene", cascade="all, delete-orphan")
+
+
+class ResearchArtifact(Base):
+    __tablename__ = "research_artifacts"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    job_id = Column(UUID(as_uuid=True), ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False, index=True)
+    scene_id = Column(UUID(as_uuid=True), ForeignKey("scenes.id", ondelete="SET NULL"), nullable=True, index=True)
+    artifact_type = Column(SQLEnum(ArtifactType, name="artifact_type_enum"), nullable=False)
+    source_url = Column(String(1024), nullable=True)
+    source_type = Column(SQLEnum(SourceType, name="source_type_enum"), default=SourceType.WEB_SCRAPED, nullable=False)
+    license_status = Column(SQLEnum(LicenseStatus, name="license_status_enum"), default=LicenseStatus.UNKNOWN, nullable=False)
+    content_hash = Column(String(64), nullable=True, index=True)
+    cached_until = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+    # Relationships
+    job = relationship("Job", back_populates="research_artifacts")
+    scene = relationship("Scene", back_populates="research_artifacts")
+
+
+class GeneratedAsset(Base):
+    __tablename__ = "generated_assets"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    job_id = Column(UUID(as_uuid=True), ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False, index=True)
+    scene_id = Column(UUID(as_uuid=True), ForeignKey("scenes.id", ondelete="SET NULL"), nullable=True, index=True)
+    asset_type = Column(SQLEnum(AssetType, name="asset_type_enum"), nullable=False)
+    generator_name = Column(String(100), nullable=False)
+    storage_path = Column(String(512), nullable=False)
+    generation_cost = Column(Numeric(10, 4), nullable=True)
+    status = Column(SQLEnum(AssetStatus, name="asset_status_enum"), default=AssetStatus.PENDING, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+    # Relationships
+    job = relationship("Job", back_populates="generated_assets")
+    scene = relationship("Scene", back_populates="generated_assets")
+
+
+class CostLedger(Base):
+    __tablename__ = "cost_ledgers"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    job_id = Column(UUID(as_uuid=True), ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False, index=True)
+    stage = Column(SQLEnum(CostStage, name="cost_stage_enum"), nullable=False)
+    estimated_cost = Column(Numeric(10, 4), nullable=False)
+    actual_cost = Column(Numeric(10, 4), nullable=True)
+    unit = Column(String(50), nullable=False)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+    # Relationships
+    job = relationship("Job", back_populates="cost_ledgers")
 
 
 class Asset(Base):

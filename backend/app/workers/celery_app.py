@@ -19,6 +19,7 @@ celery_app = Celery(
         "backend.app.workers.rendering_tasks",
         "backend.app.workers.cleanup_tasks",
         "backend.app.workers.notification_tasks",
+        "backend.app.workers.asset_tasks",
     ]
 )
 
@@ -40,6 +41,7 @@ celery_app.conf.update(
         "backend.app.workers.rendering_tasks.*": {"queue": "rendering"},
         "backend.app.workers.cleanup_tasks.*": {"queue": "cleanup"},
         "backend.app.workers.notification_tasks.*": {"queue": "cleanup"},
+        "backend.app.workers.asset_tasks.*": {"queue": "video"},
     },
     # Ensure tasks are acknowledged only after successful completion
     task_acks_late=True,

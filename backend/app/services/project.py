@@ -6,7 +6,7 @@ from backend.app.repositories.audit_log import audit_log_repository
 from backend.app.exceptions.custom_exceptions import NotFoundError
 
 class ProjectService:
-    """Service responsible for orchestrating Project workspace CRUD operations."""
+    """Service responsible for orchestrating Project workspace CRUD operations with workspace scoping."""
 
     def __init__(self, db: Session):
         self.db = db
@@ -14,17 +14,19 @@ class ProjectService:
     async def create_project(
         self, 
         user_id: str, 
+        workspace_id: str,
         title: str, 
         script: str, 
         duration: float, 
         aspect_ratio: str, 
         style: str
     ) -> Project:
-        """Instantiates a new video generation workspace."""
+        """Instantiates a new video generation workspace linked to a workspace."""
         project = project_repository.create(
             self.db,
             obj_in={
                 "user_id": user_id,
+                "workspace_id": workspace_id,
                 "title": title,
                 "script": script,
                 "duration": duration,
@@ -46,22 +48,22 @@ class ProjectService:
         )
         return project
 
-    async def get_project(self, project_id: str, user_id: str) -> Project:
-        """Retrieves a project workspace if owned by the user, else throws NotFoundError."""
+    async def get_project(self, project_id: str, workspace_id: str) -> Project:
+        """Retrieves a project workspace if belonging to the active workspace, else throws NotFoundError."""
         project = project_repository.get(self.db, project_id)
-        if not project or str(project.user_id) != str(user_id) or project.is_deleted:
+        if not project or str(project.workspace_id) != str(workspace_id) or project.is_deleted:
             raise NotFoundError("Project not found.")
         return project
 
     async def list_projects(
         self, 
-        user_id: str, 
+        workspace_id: str, 
         skip: int = 0, 
         limit: int = 100, 
         search: Optional[str] = None
     ) -> List[Project]:
-        """Queries multiple project workspaces, supporting sorting and searching."""
-        filters = {"user_id": user_id}
+        """Queries multiple project workspaces within a workspace, supporting searching."""
+        filters = {"workspace_id": workspace_id}
         return project_repository.get_multi(
             self.db,
             skip=skip,
@@ -74,11 +76,12 @@ class ProjectService:
     async def update_project(
         self, 
         project_id: str, 
+        workspace_id: str,
         user_id: str, 
         update_data: dict
     ) -> Project:
         """Modifies settings or contents of a project workspace."""
-        project = await self.get_project(project_id, user_id)
+        project = await self.get_project(project_id, workspace_id)
         updated_project = project_repository.update(
             self.db,
             db_obj=project,
@@ -98,9 +101,9 @@ class ProjectService:
         )
         return updated_project
 
-    async def delete_project(self, project_id: str, user_id: str) -> bool:
+    async def delete_project(self, project_id: str, workspace_id: str, user_id: str) -> bool:
         """Soft-deletes the project workspace and registers auditable cleanup events."""
-        project = await self.get_project(project_id, user_id)
+        project = await self.get_project(project_id, workspace_id)
         project_repository.soft_delete(self.db, id=project.id)
 
         # Log delete

@@ -15,7 +15,7 @@ class GenerateResponse(BaseModel):
 
 
 class JobLogItem(BaseModel):
-    timestamp: datetime
+    created_at: datetime
     log_level: str
     message: str
 
