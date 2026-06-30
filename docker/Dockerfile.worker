@@ -1,0 +1,29 @@
+# ==============================================================================
+# WORKER SPECIFIC DOCKERFILE (CELERY OR EQUIVALENT DISPATCHER)
+# ==============================================================================
+FROM python:3.12-slim
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    ffmpeg \
+    libsm6 \
+    libxext6 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace
+
+# Install requirements
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy backend files
+COPY backend/ /workspace/backend/
+COPY prompts/ /workspace/prompts/
+
+ENV PYTHONPATH=/workspace
+ENV PYTHONUNBUFFERED=1
+
+# Start Celery worker execution
+CMD ["celery", "-A", "backend.app.workers.celery_app", "worker", "--loglevel=info", "-Q", "planning,research,video,audio,rendering,cleanup"]

@@ -1,0 +1,56 @@
+import os
+from typing import Optional
+from pydantic_settings import BaseSettings
+
+class Settings(BaseSettings):
+    # Core Runtimes
+    ENVIRONMENT: str = "development"
+    DEBUG: bool = True
+    PORT: int = 8000
+    HOST: str = "0.0.0.0"
+    PROJECT_NAME: str = "AI Video Generation Platform"
+
+    # Security
+    JWT_SECRET: str = "super_secret_signing_key_change_me_in_production_1234567890"
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
+
+    # Databases
+    DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/video_generation"
+    REDIS_URL: str = "redis://localhost:6379/0"
+
+    # Storage
+    STORAGE_PROVIDER: str = "minio"
+    STORAGE_ENDPOINT: str = "localhost:9000"
+    STORAGE_ACCESS_KEY: str = "minioadmin"
+    STORAGE_SECRET_KEY: str = "minioadmin"
+    STORAGE_BUCKET_NAME: str = "video-generation-assets"
+    STORAGE_SECURE: bool = False
+
+    # Directories
+    FFMPEG_PATH: str = "/usr/bin/ffmpeg"
+    FFPROBE_PATH: str = "/usr/bin/ffprobe"
+    TEMP_DIRECTORY: str = "./temp"
+    OUTPUT_DIRECTORY: str = "./storage/outputs"
+    UPLOAD_DIRECTORY: str = "./storage/uploads"
+
+    # GPU
+    CUDA_VISIBLE_DEVICES: str = "0"
+    MODEL_CACHE_DIR: str = "./storage/model_checkpoints"
+
+    # External Provider Keys
+    OPENAI_API_KEY: Optional[str] = None
+    QWEN_API_KEY: Optional[str] = None
+    TAVILY_API_KEY: Optional[str] = None
+    REPLICATE_API_TOKEN: Optional[str] = None
+    ELEVENLABS_API_KEY: Optional[str] = None
+
+    # Logging
+    LOG_LEVEL: str = "INFO"
+    LOG_FORMAT: str = "json"  # json, console
+
+    class Config:
+        env_file = ".env"
+        extra = "ignore"
+
+settings = Settings()

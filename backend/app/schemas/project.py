@@ -1,0 +1,42 @@
+from datetime import datetime
+from uuid import UUID
+from pydantic import BaseModel, Field, field_validator
+
+class ProjectCreate(BaseModel):
+    title: str = Field(..., max_length=100, description="Title of the short video project")
+    script: str = Field(..., max_length=5000, description="Video narration script transcript")
+    duration: float = Field(..., ge=5.0, le=180.0, description="Target duration in seconds")
+    aspect_ratio: str = Field("9:16", description="Display layout: '9:16', '16:9', or '1:1'")
+    style: str = Field("cinematic", description="Visual aesthetics style target")
+
+    @field_validator("aspect_ratio")
+    @classmethod
+    def validate_ratio(cls, val: str) -> str:
+        if val not in ["9:16", "16:9", "1:1"]:
+            raise ValueError("Aspect ratio must be one of: '9:16', '16:9', '1:1'")
+        return val
+
+
+class ProjectResponse(BaseModel):
+    id: UUID
+    title: str
+    script: str
+    duration: float
+    aspect_ratio: str
+    style: str
+    status: str
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class ProjectListItem(BaseModel):
+    id: UUID
+    title: str
+    status: str
+    created_at: datetime
+
+    class Config:
+        from_attributes = True

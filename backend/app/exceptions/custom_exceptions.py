@@ -1,0 +1,115 @@
+from typing import Any, Dict, Optional
+
+class BaseAppException(Exception):
+    """Base exception for all domain and system exceptions in the platform."""
+    def __init__(
+        self,
+        message: str,
+        error_code: str = "INTERNAL_SERVER_ERROR",
+        status_code: int = 500,
+        details: Optional[Dict[str, Any]] = None
+    ):
+        super().__init__(message)
+        self.message = message
+        self.error_code = error_code
+        self.status_code = status_code
+        self.details = details or {}
+
+
+class ValidationError(BaseAppException):
+    """Exception raised when input validation fails."""
+    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            error_code="VALIDATION_ERROR",
+            status_code=422,
+            details=details
+        )
+
+
+class AuthenticationError(BaseAppException):
+    """Exception raised when authentication fails or is missing."""
+    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            error_code="AUTHENTICATION_ERROR",
+            status_code=401,
+            details=details
+        )
+
+
+class AuthorizationError(BaseAppException):
+    """Exception raised when a user does not have permission to access a resource."""
+    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            error_code="AUTHORIZATION_ERROR",
+            status_code=403,
+            details=details
+        )
+
+
+class NotFoundError(BaseAppException):
+    """Exception raised when a requested resource is not found."""
+    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            error_code="RESOURCE_NOT_FOUND",
+            status_code=404,
+            details=details
+        )
+
+
+class StorageError(BaseAppException):
+    """Exception raised when storage upload, download, or management fails."""
+    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            error_code="STORAGE_ERROR",
+            status_code=500,
+            details=details
+        )
+
+
+class QueueError(BaseAppException):
+    """Exception raised when a queue task dispatch or cancellation fails."""
+    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            error_code="QUEUE_ERROR",
+            status_code=500,
+            details=details
+        )
+
+
+class DatabaseError(BaseAppException):
+    """Exception raised when database operations fail."""
+    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            error_code="DATABASE_ERROR",
+            status_code=500,
+            details=details
+        )
+
+
+class ConfigurationError(BaseAppException):
+    """Exception raised when system configurations are invalid."""
+    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            error_code="CONFIGURATION_ERROR",
+            status_code=500,
+            details=details
+        )
+
+
+class ExternalServiceError(BaseAppException):
+    """Exception raised when third-party downstream APIs fail."""
+    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            error_code="EXTERNAL_SERVICE_ERROR",
+            status_code=502,
+            details=details
+        )
