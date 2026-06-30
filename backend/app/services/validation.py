@@ -1,29 +1,13 @@
-import re
-from typing import Tuple
+from typing import Tuple, List
+from backend.app.exceptions.custom_exceptions import ValidationError
 
 class ValidationService:
-    """Service responsible for validating user inputs and asset file integrity.
-
-    Responsibilities:
-        - Sanitize and filter toxic text inputs.
-        - Check aspect ratio formatting constraints.
-        - Enforce duration boundaries.
-    """
+    """Service governing strict input verification constraints and file validations."""
 
     def validate_project_input(
         self, title: str, script: str, duration: float, aspect_ratio: str
     ) -> Tuple[bool, str]:
-        """Validates baseline metadata configurations for a project.
-
-        Args:
-            title: Title of video.
-            script: Raw video narration script text.
-            duration: Video segment length in seconds.
-            aspect_ratio: Screen layout ratio format.
-
-        Returns:
-            A tuple of (is_valid: bool, error_message: str).
-        """
+        """Validates project title, script length, and duration parameters."""
         if not title.strip() or len(title) > 100:
             return False, "Title must be between 1 and 100 characters."
             
@@ -37,3 +21,36 @@ class ValidationService:
             return False, "Aspect ratio must be '9:16', '16:9', or '1:1'."
             
         return True, ""
+
+    def validate_uploaded_file(self, file_size_bytes: int, mime_type: str) -> None:
+        """Enforces limits on user file uploads, validating formats and sizes.
+
+        Raises:
+            ValidationError: If file exceeds size limit or uses invalid format.
+        """
+        # Maximum upload size limit: 50MB
+        MAX_SIZE = 50 * 1024 * 1024
+        ALLOWED_MIMES = [
+            "audio/mpeg", 
+            "audio/mp3",
+            "audio/wav", 
+            "audio/x-wav",
+            "image/png", 
+            "image/jpeg", 
+            "image/jpg",
+            "font/ttf",
+            "font/sfnt"
+        ]
+
+        if file_size_bytes > MAX_SIZE:
+            raise ValidationError(f"File size exceeds maximum limit of {MAX_SIZE // (1024*1024)}MB.")
+
+        if mime_type.lower() not in ALLOWED_MIMES:
+            raise ValidationError(f"MIME type '{mime_type}' is not supported.")
+
+    def validate_prompt_length(self, prompt: str) -> None:
+        """Validates AI prompts string length boundaries."""
+        if len(prompt) > 2000:
+            raise ValidationError("Prompt text exceeds maximum limit of 2000 characters.")
+        if not prompt.strip():
+            raise ValidationError("Prompt text cannot be empty.")

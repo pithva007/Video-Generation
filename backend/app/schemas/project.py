@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Optional
 from uuid import UUID
 from pydantic import BaseModel, Field, field_validator
 
@@ -13,6 +14,21 @@ class ProjectCreate(BaseModel):
     @classmethod
     def validate_ratio(cls, val: str) -> str:
         if val not in ["9:16", "16:9", "1:1"]:
+            raise ValueError("Aspect ratio must be one of: '9:16', '16:9', '1:1'")
+        return val
+
+
+class ProjectUpdate(BaseModel):
+    title: Optional[str] = Field(None, max_length=100)
+    script: Optional[str] = Field(None, max_length=5000)
+    duration: Optional[float] = Field(None, ge=5.0, le=180.0)
+    aspect_ratio: Optional[str] = Field(None)
+    style: Optional[str] = Field(None)
+
+    @field_validator("aspect_ratio")
+    @classmethod
+    def validate_ratio(cls, val: Optional[str]) -> Optional[str]:
+        if val is not None and val not in ["9:16", "16:9", "1:1"]:
             raise ValueError("Aspect ratio must be one of: '9:16', '16:9', '1:1'")
         return val
 

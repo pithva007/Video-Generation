@@ -1,4 +1,7 @@
+from uuid import UUID
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+from backend.app.models.project import Project
 
 def test_create_project_endpoint(client: TestClient):
     payload = {
@@ -25,12 +28,31 @@ def test_create_project_endpoint_validation_error(client: TestClient):
         "style": "cinematic"
     }
     response = client.post("/api/v1/projects", json=payload)
+    # The validation exception handler returns 422
     assert response.status_code == 422
+    data = response.json()
+    assert data["error_code"] == "VALIDATION_ERROR"
 
 
-def test_get_project_download_link(client: TestClient):
-    project_id = "018f9d0c-a33f-7e04-8b65-68a529e71dfa"
-    response = client.get(f"/api/v1/projects/{project_id}/download")
+def test_get_project_download_link(client: TestClient, db_session: Session):
+    # Register a rendered project in the test session first
+    mock_project_id = UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfa")
+    mock_user_id = UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfa")
+    
+    project = Project(
+        id=mock_project_id,
+        user_id=mock_user_id,
+        title="Test Project",
+        script="Script details...",
+        duration=30.0,
+        aspect_ratio="9:16",
+        style="cinematic",
+        status="RENDERED"
+    )
+    db_session.add(project)
+    db_session.commit()
+
+    response = client.get(f"/api/v1/projects/{mock_project_id}/download")
     assert response.status_code == 200
     data = response.json()
     assert "download_url" in data

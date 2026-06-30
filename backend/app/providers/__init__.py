@@ -5,7 +5,7 @@ from backend.app.providers.speech import SpeechGenerator, SpeechGenerationReques
 from backend.app.providers.music import MusicGenerator, MusicGenerationRequest, MusicGenerationResponse
 from backend.app.providers.subtitle import SubtitleGenerator, SubtitleCompilationRequest, SubtitleCompilationResponse, SubtitleStyle
 from backend.app.providers.research import ResearchProvider, ResearchRequest, ResearchResponse, ResearchItem
-from backend.app.providers.storage import StorageProvider, FileMetadata
+from backend.app.providers.storage import StorageProvider
 from backend.app.providers.local_storage import LocalStorageProvider
 from backend.app.providers.s3_storage import S3StorageProvider
 from backend.app.providers.queue import QueueProvider
@@ -37,7 +37,6 @@ __all__ = [
     "ResearchResponse",
     "ResearchItem",
     "StorageProvider",
-    "FileMetadata",
     "LocalStorageProvider",
     "S3StorageProvider",
     "QueueProvider",

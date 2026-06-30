@@ -13,6 +13,10 @@ from backend.app.services.notification import NotificationService
 from backend.app.services.auth import AuthenticationService
 from backend.app.services.project import ProjectService
 from backend.app.services.job import JobService
+from backend.app.services.user import UserService
+from backend.app.services.queue_service import QueueService
+from backend.app.services.health import HealthService
+from backend.app.services.configuration import ConfigurationService
 
 __all__ = [
     "PlannerService",
@@ -30,4 +34,8 @@ __all__ = [
     "AuthenticationService",
     "ProjectService",
     "JobService",
+    "UserService",
+    "QueueService",
+    "HealthService",
+    "ConfigurationService",
 ]

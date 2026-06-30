@@ -1,45 +1,116 @@
+from typing import List, Optional
 from sqlalchemy.orm import Session
+from backend.app.models.project import Project
+from backend.app.repositories.project import project_repository
+from backend.app.repositories.audit_log import audit_log_repository
+from backend.app.exceptions.custom_exceptions import NotFoundError
 
 class ProjectService:
-    """Service governing high-level project configurations and repository actions.
-
-    Responsibilities:
-        - Handle project metadata instantiation.
-        - Load project detail lists.
-        - Delete projects and trigger corresponding file cleanups.
-    """
+    """Service responsible for orchestrating Project workspace CRUD operations."""
 
     def __init__(self, db: Session):
-        """Initializes ProjectService.
-
-        Args:
-            db: SQLAlchemy relational database session.
-        """
         self.db = db
 
-    async def create_project(self, user_id: str, title: str, script: str, duration: float, aspect_ratio: str, style: str) -> dict:
-        """Instantiates a project record in the system.
+    async def create_project(
+        self, 
+        user_id: str, 
+        title: str, 
+        script: str, 
+        duration: float, 
+        aspect_ratio: str, 
+        style: str
+    ) -> Project:
+        """Instantiates a new video generation workspace."""
+        project = project_repository.create(
+            self.db,
+            obj_in={
+                "user_id": user_id,
+                "title": title,
+                "script": script,
+                "duration": duration,
+                "aspect_ratio": aspect_ratio,
+                "style": style,
+                "status": "DRAFT"
+            }
+        )
+        
+        # Log auditable action
+        audit_log_repository.create(
+            self.db,
+            obj_in={
+                "user_id": user_id,
+                "action": "PROJECT_CREATED",
+                "resource_type": "PROJECT",
+                "resource_id": str(project.id)
+            }
+        )
+        return project
 
-        Args:
-            user_id: ID of the owning user.
-            title: Project title.
-            script: Narrative transcript.
-            duration: Video length.
-            aspect_ratio: Target aspect ratio.
-            style: Video design style.
+    async def get_project(self, project_id: str, user_id: str) -> Project:
+        """Retrieves a project workspace if owned by the user, else throws NotFoundError."""
+        project = project_repository.get(self.db, project_id)
+        if not project or str(project.user_id) != str(user_id) or project.is_deleted:
+            raise NotFoundError("Project not found.")
+        return project
 
-        Returns:
-            A dictionary containing created project attributes.
-        """
-        # Architectural Placeholder: To be implemented in Phase 2
-        return {}
+    async def list_projects(
+        self, 
+        user_id: str, 
+        skip: int = 0, 
+        limit: int = 100, 
+        search: Optional[str] = None
+    ) -> List[Project]:
+        """Queries multiple project workspaces, supporting sorting and searching."""
+        filters = {"user_id": user_id}
+        return project_repository.get_multi(
+            self.db,
+            skip=skip,
+            limit=limit,
+            filters=filters,
+            search_query=search,
+            search_fields=["title", "script"]
+        )
 
-    async def get_project(self, project_id: str) -> dict:
-        """Loads a specific project by its primary key ID."""
-        # Architectural Placeholder: To be implemented in Phase 2
-        return {}
+    async def update_project(
+        self, 
+        project_id: str, 
+        user_id: str, 
+        update_data: dict
+    ) -> Project:
+        """Modifies settings or contents of a project workspace."""
+        project = await self.get_project(project_id, user_id)
+        updated_project = project_repository.update(
+            self.db,
+            db_obj=project,
+            obj_in=update_data
+        )
 
-    async def delete_project(self, project_id: str) -> bool:
-        """Removes a project record and schedules cascade cleanups."""
-        # Architectural Placeholder: To be implemented in Phase 2
+        # Log change
+        audit_log_repository.create(
+            self.db,
+            obj_in={
+                "user_id": user_id,
+                "action": "PROJECT_UPDATED",
+                "resource_type": "PROJECT",
+                "resource_id": str(project.id),
+                "meta_data": {"changed_fields": list(update_data.keys())}
+            }
+        )
+        return updated_project
+
+    async def delete_project(self, project_id: str, user_id: str) -> bool:
+        """Soft-deletes the project workspace and registers auditable cleanup events."""
+        project = await self.get_project(project_id, user_id)
+        project_repository.soft_delete(self.db, id=project.id)
+
+        # Log delete
+        audit_log_repository.create(
+            self.db,
+            obj_in={
+                "user_id": user_id,
+                "action": "PROJECT_DELETED",
+                "resource_type": "PROJECT",
+                "resource_id": str(project.id)
+            }
+        )
         return True

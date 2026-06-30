@@ -1,56 +1,103 @@
 from uuid import UUID
-from typing import List
-from datetime import datetime, timezone, timedelta
-from fastapi import APIRouter, Depends, HTTPException, status
-from backend.app.schemas.project import ProjectCreate, ProjectResponse, ProjectListItem
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, status, Query
+from backend.app.schemas.project import ProjectCreate, ProjectUpdate, ProjectResponse, ProjectListItem
 from backend.app.schemas.download import DownloadResponse
+from backend.app.services.project import ProjectService
+from backend.app.services.storage import StorageService
+from backend.app.models.user import User
+from backend.app.api.dependencies import get_current_user, get_project_service, get_storage_service
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
-# Mock database dependencies or auth dependencies for architecture validation
-async def get_mock_user() -> str:
-    return "user_01J1ABCXYZ"
-
 @router.post("", response_model=ProjectResponse, status_code=status.HTTP_201_CREATED)
-async def create_project(payload: ProjectCreate, user_id: str = Depends(get_mock_user)) -> ProjectResponse:
-    """Creates a new video project workspace with title and script."""
-    # Architectural shell returned for validation
-    return ProjectResponse(
-        id=UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfa"),
+async def create_project(
+    payload: ProjectCreate, 
+    current_user: User = Depends(get_current_user),
+    project_service: ProjectService = Depends(get_project_service)
+) -> ProjectResponse:
+    """Instantiates a new short-form video generation project workspace."""
+    return await project_service.create_project(
+        user_id=current_user.id,
         title=payload.title,
         script=payload.script,
         duration=payload.duration,
         aspect_ratio=payload.aspect_ratio,
-        style=payload.style,
-        status="DRAFT",
-        created_at=datetime.now(timezone.utc),
-        updated_at=datetime.now(timezone.utc)
+        style=payload.style
     )
 
 @router.get("", response_model=List[ProjectListItem])
-async def list_projects(user_id: str = Depends(get_mock_user)) -> List[ProjectListItem]:
-    """Retrieves all project workspaces owned by the authenticated user."""
-    return [
-        ProjectListItem(
-            id=UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfa"),
-            title="Quantum Computing Explained",
-            status="DRAFT",
-            created_at=datetime.now(timezone.utc)
+async def list_projects(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=100),
+    search: Optional[str] = Query(None),
+    current_user: User = Depends(get_current_user),
+    project_service: ProjectService = Depends(get_project_service)
+) -> List[ProjectListItem]:
+    """Retrieves list profiles of projects owned by user with search and pagination features."""
+    return await project_service.list_projects(
+        user_id=current_user.id,
+        skip=skip,
+        limit=limit,
+        search=search
+    )
+
+@router.get("/{project_id}", response_model=ProjectResponse)
+async def get_project(
+    project_id: UUID,
+    current_user: User = Depends(get_current_user),
+    project_service: ProjectService = Depends(get_project_service)
+) -> ProjectResponse:
+    """Retrieves full config and status values for a targeted project ID."""
+    return await project_service.get_project(str(project_id), current_user.id)
+
+@router.patch("/{project_id}", response_model=ProjectResponse)
+async def update_project(
+    project_id: UUID,
+    payload: ProjectUpdate,
+    current_user: User = Depends(get_current_user),
+    project_service: ProjectService = Depends(get_project_service)
+) -> ProjectResponse:
+    """Updates config details (aspect ratio, title, script) of workspace."""
+    update_data = payload.dict(exclude_unset=True)
+    if not update_data:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No update parameters provided."
         )
-    ]
+    return await project_service.update_project(str(project_id), current_user.id, update_data)
 
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_project(project_id: UUID, user_id: str = Depends(get_mock_user)) -> None:
-    """Deletes a project workspace and schedules cascading background file purges."""
-    return
+async def delete_project(
+    project_id: UUID,
+    current_user: User = Depends(get_current_user),
+    project_service: ProjectService = Depends(get_project_service)
+) -> None:
+    """Soft-deletes target project workspace, purging subsequent records."""
+    await project_service.delete_project(str(project_id), current_user.id)
 
 @router.get("/{project_id}/download", response_model=DownloadResponse)
-async def get_project_download_link(project_id: UUID, user_id: str = Depends(get_mock_user)) -> DownloadResponse:
-    """Generates a secure pre-signed expiring URL to retrieve the finalized video MP4."""
-    # Dummy pre-signed URL for validation
-    dummy_url = "https://video-generation-assets.s3.amazonaws.com/outputs/proj_final.mp4?expires=3600"
+async def get_project_download_link(
+    project_id: UUID,
+    current_user: User = Depends(get_current_user),
+    project_service: ProjectService = Depends(get_project_service),
+    storage_service: StorageService = Depends(get_storage_service)
+) -> DownloadResponse:
+    """Generates an expiring presigned storage URL to fetch completed MP4 file."""
+    project = await project_service.get_project(str(project_id), current_user.id)
+    if project.status != "RENDERED":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Video has not been successfully compiled yet."
+        )
+    
+    # Resolve presigned link
+    file_key = f"outputs/{project.id}_final.mp4"
+    from datetime import datetime, timezone, timedelta
+    url = await storage_service.generate_download_url(file_key, expiration_seconds=3600)
+    
     return DownloadResponse(
-        project_id=project_id,
-        download_url=dummy_url,
+        project_id=project.id,
+        download_url=url,
         expires_at=datetime.now(timezone.utc) + timedelta(hours=1)
     )

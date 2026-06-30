@@ -1,52 +1,36 @@
 # ==============================================================================
-# DEVELOPER WORKFLOW MAKEFILE
+# DEVELOPER WORKFLOW MAKEFILE - PHASE 2
 # ==============================================================================
 
-.PHONY: help setup run-backend run-worker run-frontend docker-up docker-down docker-build test lint format clean
+.PHONY: help setup dev test lint format migrate worker clean docker seed
 
 # Help command showing list of targets
 help:
 	@echo "Available commands:"
-	@echo "  setup         - Copy environment template and install backend/frontend dependencies"
-	@echo "  run-backend   - Start FastAPI local gateway"
-	@echo "  run-worker    - Start local Celery worker process"
-	@echo "  run-frontend  - Start Next.js development client"
-	@echo "  docker-up     - Start all Docker services in development mode"
-	@echo "  docker-down   - Stop and tear down all Docker container services"
-	@echo "  docker-build  - Build or rebuild all Docker container services"
+	@echo "  setup         - Install python and frontend node packages"
+	@echo "  dev           - Start local FastAPI gateway in hot-reload mode"
 	@echo "  test          - Execute backend and worker unit/integration test suites"
 	@echo "  lint          - Run static type checks and code style compliance reports"
 	@echo "  format        - Automatically correct lint warnings and run Black styling"
+	@echo "  migrate       - Apply pending Alembic database schema migrations"
+	@echo "  worker        - Start local Celery worker process"
 	@echo "  clean         - Clean all temporary files, logs, and python run caches"
+	@echo "  docker        - Build and start all Docker services"
+	@echo "  seed          - Seed the database with default admin credentials"
 
 setup:
 	@echo "Copying environment template..."
 	cp -n .env.example .env || true
 	@echo "Installing python packages..."
 	pip install -r requirements.txt
-	@echo "Installing frontend package packages..."
+	@echo "Installing frontend node packages..."
 	cd frontend && npm install
 
-run-backend:
+dev:
 	uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
 
-run-worker:
-	celery -A backend.app.workers.celery_app worker --loglevel=debug -Q planning,research,video,audio,rendering,cleanup
-
-run-frontend:
-	cd frontend && npm run dev
-
-docker-up:
-	docker-compose up -d
-
-docker-down:
-	docker-compose down
-
-docker-build:
-	docker-compose build
-
 test:
-	pytest
+	PYTHONPATH=. pytest
 
 lint:
 	ruff check backend/
@@ -56,6 +40,12 @@ format:
 	black backend/
 	ruff check backend/ --fix
 
+migrate:
+	alembic -c configs/alembic.ini upgrade head
+
+worker:
+	celery -A backend.app.workers.celery_app worker --loglevel=info -Q planning,research,video,audio,rendering,cleanup
+
 clean:
 	find . -type d -name "__pycache__" -exec rm -rf {} +
 	find . -type f -name "*.py[co]" -delete
@@ -64,3 +54,9 @@ clean:
 	rm -rf temp/*
 	rm -rf logs/*
 	@echo "Local temp files and build caches cleaned."
+
+docker:
+	docker-compose up --build -d
+
+seed:
+	PYTHONPATH=. python scripts/seed.py

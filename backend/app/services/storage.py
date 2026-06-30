@@ -2,43 +2,27 @@ from io import BytesIO
 from backend.app.providers.storage import StorageProvider
 
 class StorageService:
-    """Service governing high-level object storage uploads and pre-signed actions.
-
-    Responsibilities:
-        - Route uploads to appropriate buckets.
-        - Generate dynamic, expiring download URLs.
-        - Handle cleanup deletion triggers.
-    """
+    """Service responsible for orchestrating file actions using the active storage provider."""
 
     def __init__(self, storage_provider: StorageProvider):
-        """Initializes StorageService with its low-level adapter dependency.
-
-        Args:
-            storage_provider: Injected storage adapter (MinIO, AWS S3, or Local Disk).
-        """
         self.storage_provider = storage_provider
 
-    async def upload_asset(self, data: BytesIO, path_key: str, content_type: str) -> str:
-        """Uploads a byte stream payload to the configured storage provider.
+    async def upload_asset(self, file_path: str, data: BytesIO, content_type: str) -> str:
+        """Saves an asset payload and returns its resource URL."""
+        return await self.storage_provider.upload(file_path, data, content_type)
 
-        Args:
-            data: Binary payload stream.
-            path_key: Folder/key destination in the storage bucket.
-            content_type: Content MIME type.
+    async def download_asset(self, file_path: str) -> BytesIO:
+        """Retrieves asset binary payloads from storage."""
+        return await self.storage_provider.download(file_path)
 
-        Returns:
-            The public URL of the uploaded asset.
-        """
-        return await self.storage_provider.upload_file(data, path_key, content_type)
+    async def delete_asset(self, file_path: str) -> None:
+        """Deletes an asset from storage."""
+        await self.storage_provider.delete(file_path)
 
-    async def generate_expiring_link(self, file_key: str, expires_in: int = 3600) -> str:
-        """Constructs a secured, temporary link to fetch private files.
+    async def asset_exists(self, file_path: str) -> bool:
+        """Checks if a file exists in the storage provider."""
+        return await self.storage_provider.exists(file_path)
 
-        Args:
-            file_key: Key of targeted asset.
-            expires_in: Expiration period in seconds.
-
-        Returns:
-            A public temporary access link.
-        """
-        return await self.storage_provider.get_presigned_url(file_key, expires_in)
+    async def generate_download_url(self, file_path: str, expiration_seconds: int = 3600) -> str:
+        """Generates a temporary access link for secure downloading."""
+        return await self.storage_provider.generate_url(file_path, expiration_seconds)
