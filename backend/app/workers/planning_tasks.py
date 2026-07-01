@@ -33,7 +33,8 @@ def generate_timeline_plan_task(self, job_id: str, project_id: str) -> Dict[str,
         planner_service = PlannerService(db, llm)
         
         # Execute the async planning pipeline synchronously
-        asyncio.run(planner_service.plan_and_persist_scenes(job_id))
+        from backend.app.workers.celery_app import run_async_in_thread
+        run_async_in_thread(planner_service.plan_and_persist_scenes(job_id))
         
         db.close()
         return {"status": "success", "job_id": job_id}

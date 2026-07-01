@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from typing import Optional
 from pydantic import BaseModel
 
 class ImageGenerationRequest(BaseModel):
@@ -8,6 +9,7 @@ class ImageGenerationRequest(BaseModel):
     seed: int = -1
     num_inference_steps: int = 28
     guidance_scale: float = 3.5
+    storage_path: Optional[str] = None
 
 class ImageGenerationResponse(BaseModel):
     image_url: str  # S3 URL of the generated image

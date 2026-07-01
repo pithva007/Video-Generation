@@ -1,5 +1,6 @@
 import logging
 from typing import Any, Dict
+from uuid import UUID
 from backend.app.workers.celery_app import celery_app
 from backend.app.core.database import SessionLocal
 from backend.app.models.job import JobStatus
@@ -21,43 +22,58 @@ def render_video_composite_task(self, job_id: str, project_id: str) -> Dict[str,
     
     # Resolve imports dynamically to avoid circular import issues
     from backend.app.services.job_state_machine import JobStateMachine
+    from backend.app.services.render_orchestrator import RenderOrchestrator
+    from backend.app.workers.celery_app import run_async_in_thread
     
     state_machine = JobStateMachine(db)
+    clean_job_id = UUID(str(job_id)) if not isinstance(job_id, UUID) else job_id
     
     try:
         # Transition job status to rendering
         state_machine.transition_to(
-            job_id=job_id,
+            job_id=clean_job_id,
             to_status=JobStatus.RENDERING,
             worker_name=self.request.hostname
         )
         
-        # Stub raising NotImplementedError
-        raise NotImplementedError("FFmpeg compilation and composition logic is implemented in Phase 6.")
+        # Instantiate RenderOrchestrator and execute render pipeline
+        orchestrator = RenderOrchestrator(db)
+        run_async_in_thread(orchestrator.render_video(clean_job_id))
 
-    except NotImplementedError as e:
-        logger.error(f"Stub task executed: {e}")
+        # Transition job status to completed
         state_machine.transition_to(
-            job_id=job_id,
-            to_status=JobStatus.FAILED,
-            reason=f"NotImplementedError: {str(e)}",
-            worker_name=self.request.hostname
+            job_id=clean_job_id,
+            to_status=JobStatus.COMPLETED,
+            reason="Video render and composition pipeline completed successfully."
         )
-        db.close()
-        raise e
         
-    except Exception as exc:
         db.close()
-        try:
-            self.retry(exc=exc)
-        except Exception as retry_exc:
-            db_fail = SessionLocal()
-            state_machine_fail = JobStateMachine(db_fail)
+        return {"status": "success", "job_id": str(clean_job_id)}
+
+    except Exception as exc:
+        logger.error(f"Error executing rendering task for job {job_id}: {exc}")
+        
+        from backend.app.repositories.job import job_repository
+        db_fail = SessionLocal()
+        state_machine_fail = JobStateMachine(db_fail)
+        job = job_repository.get(db_fail, clean_job_id)
+        
+        if job and job.status != JobStatus.FAILED:
             state_machine_fail.transition_to(
-                job_id=job_id,
+                job_id=clean_job_id,
                 to_status=JobStatus.FAILED,
-                reason=f"Max retries exhausted: {str(exc)}",
+                reason=f"Rendering task failed: {str(exc)}",
                 worker_name=self.request.hostname
             )
-            db_fail.close()
-            raise retry_exc
+            job.failure_stage = "rendering"
+            # Capture captured stderr from RenderError in failure_reason
+            if hasattr(exc, "details") and isinstance(exc.details, dict) and "stderr" in exc.details:
+                job.failure_reason = f"render_failed: {str(exc.details['stderr'])[:200]}"
+            else:
+                job.failure_reason = "render_failed"
+            db_fail.add(job)
+            db_fail.commit()
+            
+        db_fail.close()
+        db.close()
+        raise exc

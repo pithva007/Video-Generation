@@ -24,6 +24,8 @@ from backend.app.services.validation import ValidationService
 from backend.app.services.job_state_machine import JobStateMachine
 from backend.app.services.capacity import CapacityService
 from backend.app.services.research_orchestrator import ResearchOrchestrator
+from backend.app.services.asset_generation_orchestrator import AssetGenerationOrchestrator
+from backend.app.services.render_orchestrator import RenderOrchestrator
 from backend.app.models.user import User
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
@@ -120,6 +122,18 @@ def get_research_orchestrator(
     asset_source: PexelsAssetSourceProvider = Depends(get_asset_source_provider)
 ) -> ResearchOrchestrator:
     return ResearchOrchestrator(db, llm, research, asset_source)
+
+
+def get_asset_generation_orchestrator(
+    db: Session = Depends(get_db)
+) -> AssetGenerationOrchestrator:
+    return AssetGenerationOrchestrator(db)
+
+
+def get_render_orchestrator(
+    db: Session = Depends(get_db)
+) -> RenderOrchestrator:
+    return RenderOrchestrator(db)
 
 
 def get_active_workspace(

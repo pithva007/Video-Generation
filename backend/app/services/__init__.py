@@ -20,6 +20,8 @@ from backend.app.services.configuration import ConfigurationService
 from backend.app.services.job_state_machine import JobStateMachine, ALLOWED_TRANSITIONS
 from backend.app.services.capacity import CapacityService
 from backend.app.services.research_orchestrator import ResearchOrchestrator
+from backend.app.services.asset_generation_orchestrator import AssetGenerationOrchestrator
+from backend.app.services.render_orchestrator import RenderOrchestrator
 
 __all__ = [
     "PlannerService",
@@ -45,4 +47,6 @@ __all__ = [
     "ALLOWED_TRANSITIONS",
     "CapacityService",
     "ResearchOrchestrator",
+    "AssetGenerationOrchestrator",
+    "RenderOrchestrator",
 ]

@@ -1,4 +1,5 @@
 import pytest
+from unittest.mock import patch
 from uuid import UUID
 from typing import Generator
 from fastapi.testclient import TestClient
@@ -10,6 +11,8 @@ from backend.app.api.dependencies import get_current_user
 from backend.app.models.base import Base
 from backend.app.models.user import User, Settings
 from backend.app.models.workspace import Organization, Workspace, WorkspaceMembership, WorkspaceRole
+from backend.app.models.job import Job
+from backend.app.models.project import Project, Scene, ScenePrompt, ResearchArtifact, GeneratedAsset, CostLedger
 
 # Setup in-memory SQLite database engine for testing
 SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
@@ -25,6 +28,23 @@ def setup_test_db() -> Generator[None, None, None]:
 
 
 @pytest.fixture
+def celery_eager_mode() -> Generator[None, None, None]:
+    """Forces Celery to execute tasks synchronously/eagerly in-memory during a specific test."""
+    from backend.app.workers.celery_app import celery_app
+    original_eager = celery_app.conf.task_always_eager
+    original_propagate = celery_app.conf.task_eager_propagates
+    celery_app.conf.update(
+        task_always_eager=True,
+        task_eager_propagates=True,
+    )
+    yield
+    celery_app.conf.update(
+        task_always_eager=original_eager,
+        task_eager_propagates=original_propagate,
+    )
+
+
+@pytest.fixture
 def db_session() -> Generator[Session, None, None]:
     """Provides a transactional database session for unit/integration tests."""
     connection = engine.connect()
@@ -36,6 +56,23 @@ def db_session() -> Generator[Session, None, None]:
     session.close()
     transaction.rollback()
     connection.close()
+
+
+@pytest.fixture(autouse=True)
+def mock_session_local(db_session: Session) -> Generator[None, None, None]:
+    """Mocks SessionLocal globally across app modules and workers to reuse the test transaction."""
+    # Temporarily make session.close a no-op to allow session reuse across task boundaries in tests
+    original_close = db_session.close
+    db_session.close = lambda: None
+    try:
+        with patch("backend.app.core.database.SessionLocal", return_value=db_session), \
+             patch("backend.app.workers.asset_tasks.SessionLocal", return_value=db_session), \
+             patch("backend.app.workers.planning_tasks.SessionLocal", return_value=db_session), \
+             patch("backend.app.workers.research_tasks.SessionLocal", return_value=db_session), \
+             patch("backend.app.workers.rendering_tasks.SessionLocal", return_value=db_session):
+            yield
+    finally:
+        db_session.close = original_close
 
 
 @pytest.fixture

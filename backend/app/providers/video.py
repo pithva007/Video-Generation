@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from typing import Optional
 from pydantic import BaseModel
 
 class VideoGenerationRequest(BaseModel):
@@ -8,6 +9,7 @@ class VideoGenerationRequest(BaseModel):
     duration_seconds: float = 3.0
     frame_rate: int = 24
     seed: int = -1
+    storage_path: Optional[str] = None
 
 class VideoGenerationResponse(BaseModel):
     video_url: str  # S3 URL of the generated video segment

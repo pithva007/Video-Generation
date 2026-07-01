@@ -10,6 +10,8 @@ from backend.app.exceptions.custom_exceptions import (
     ConfigurationError,
     ExternalServiceError,
     InvalidStateTransitionError,
+    AdapterUnavailableError,
+    RenderError,
 )
 
 __all__ = [
@@ -24,4 +26,6 @@ __all__ = [
     "ConfigurationError",
     "ExternalServiceError",
     "InvalidStateTransitionError",
+    "AdapterUnavailableError",
+    "RenderError",
 ]

@@ -49,3 +49,12 @@ celery_app.conf.update(
     # Max task execution configurations
     task_time_limit=900,  # 15 minutes max
 )
+
+
+def run_async_in_thread(coro):
+    """Runs an async coroutine in a separate thread to avoid event loop conflicts in tests."""
+    from concurrent.futures import ThreadPoolExecutor
+    import asyncio
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        future = executor.submit(asyncio.run, coro)
+        return future.result()

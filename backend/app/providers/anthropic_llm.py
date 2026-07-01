@@ -20,8 +20,17 @@ class AnthropicLLMProvider(LLMProvider):
         if not self.api_key:
             # Fallback for testing environments when keys are not seeded
             logger.warning("Anthropic API Key not set. Returning stub mock response.")
+            
+            prompt_str = (request.user_prompt or "") + (request.system_prompt or "")
+            if "visual_prompt" in prompt_str or "camera_notes" in prompt_str or "scene_prompt.md" in prompt_str:
+                content = '{"visual_prompt": "cinematic visual details", "camera_notes": "smooth panning", "style_notes": "cinematic lighting", "linked_artifact_ids": []}'
+            elif "scenes" in prompt_str or "breakdown" in prompt_str or "planner_prompt.md" in prompt_str:
+                content = '{"scenes": [{"scene_index": 0, "scene_type": "hook", "script_excerpt": "Test excerpt", "narration_text": "Script narration contents...", "visual_description": "A beautiful cinematic visual.", "duration_seconds": 15.0, "subtitle_overlay": "Overlay text"}]}'
+            else:
+                content = '{"queries": ["Mock search query"], "focus_points": ["Mock focus"], "facts": [], "keywords": ["mock"]}'
+
             return LLMCompletionResponse(
-                content='{"queries": ["Mock search query"], "focus_points": ["Mock focus"], "facts": [], "keywords": ["mock"]}',
+                content=content,
                 raw_response={"mock": True},
                 prompt_tokens=10,
                 completion_tokens=10,

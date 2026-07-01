@@ -1,10 +1,17 @@
 from backend.app.providers.llm import LLMProvider, LLMCompletionRequest, LLMCompletionResponse
 from backend.app.providers.anthropic_llm import AnthropicLLMProvider
 from backend.app.providers.image import ImageGenerator, ImageGenerationRequest, ImageGenerationResponse
+from backend.app.providers.flux_adapter import FLUXAdapter
 from backend.app.providers.video import VideoGenerator, VideoGenerationRequest, VideoGenerationResponse
+from backend.app.providers.wan_adapter import WanAdapter
+from backend.app.providers.ltx_adapter import LTXAdapter
+from backend.app.providers.cogvideox_adapter import CogVideoXAdapter
 from backend.app.providers.speech import SpeechGenerator, SpeechGenerationRequest, SpeechGenerationResponse, WordTimestamp
+from backend.app.providers.xtts_adapter import XTTSAdapter
 from backend.app.providers.music import MusicGenerator, MusicGenerationRequest, MusicGenerationResponse
+from backend.app.providers.audiocraft_adapter import AudioCraftAdapter
 from backend.app.providers.subtitle import SubtitleGenerator, SubtitleCompilationRequest, SubtitleCompilationResponse, SubtitleStyle
+from backend.app.providers.whisper_adapter import WhisperAdapter
 from backend.app.providers.research import ResearchProvider, ResearchRequest, ResearchResponse, ResearchItem
 from backend.app.providers.tavily_research import TavilyResearchProvider
 from backend.app.providers.asset_source import AssetSourceProvider, PexelsAssetSourceProvider, AssetSourceItem, AssetSourceRequest, AssetSourceResponse
@@ -22,20 +29,27 @@ __all__ = [
     "ImageGenerator",
     "ImageGenerationRequest",
     "ImageGenerationResponse",
+    "FLUXAdapter",
     "VideoGenerator",
     "VideoGenerationRequest",
     "VideoGenerationResponse",
+    "WanAdapter",
+    "LTXAdapter",
+    "CogVideoXAdapter",
     "SpeechGenerator",
     "SpeechGenerationRequest",
     "SpeechGenerationResponse",
     "WordTimestamp",
+    "XTTSAdapter",
     "MusicGenerator",
     "MusicGenerationRequest",
     "MusicGenerationResponse",
+    "AudioCraftAdapter",
     "SubtitleGenerator",
     "SubtitleCompilationRequest",
     "SubtitleCompilationResponse",
     "SubtitleStyle",
+    "WhisperAdapter",
     "ResearchProvider",
     "ResearchRequest",
     "ResearchResponse",

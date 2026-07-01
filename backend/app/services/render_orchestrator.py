@@ -1,0 +1,246 @@
+import os
+import shutil
+import time
+import logging
+from io import BytesIO
+from decimal import Decimal
+from typing import List, Tuple, Dict, Any, Optional
+from uuid import UUID
+from sqlalchemy.orm import Session
+from backend.app.core.config import settings
+from backend.app.exceptions.custom_exceptions import ExternalServiceError, NotFoundError, RenderError
+from backend.app.models.job import Job, JobStatus
+from backend.app.models.project import Project, Scene, GeneratedAsset, CostLedger, CostStage, AssetType, AssetStatus
+from backend.app.services.job_state_machine import JobStateMachine
+from backend.app.services.ffmpeg_composer import FFmpegComposer
+from backend.app.providers.whisper_adapter import WhisperAdapter
+from backend.app.providers.subtitle import SubtitleCompilationRequest, SubtitleStyle
+from backend.app.providers.speech import WordTimestamp
+from backend.app.repositories.job import job_repository
+from backend.app.repositories.project import project_repository
+
+logger = logging.getLogger(__name__)
+
+RESOLUTION_MAP = {
+    "16:9": (1920, 1080),
+    "9:16": (1080, 1920),
+    "1:1": (1080, 1080)
+}
+
+class RenderOrchestrator:
+    """Service coordinates video file assembly, audio mixing, subtitle burning, and storage finalization."""
+
+    def __init__(self, db: Session):
+        self.db = db
+        self.state_machine = JobStateMachine(db)
+        self.composer = FFmpegComposer()
+
+    def _log_cost(self, job_id: Any, stage: CostStage, estimated_cost: float, unit: str) -> None:
+        """Logs render stage costs to the CostLedger."""
+        clean_job_id = UUID(str(job_id)) if not isinstance(job_id, UUID) else job_id
+        ledger = CostLedger(
+            job_id=clean_job_id,
+            stage=stage,
+            estimated_cost=Decimal(str(round(estimated_cost, 4))),
+            actual_cost=Decimal(str(round(estimated_cost, 4))),
+            unit=unit
+        )
+        self.db.add(ledger)
+        self.db.commit()
+
+    async def _download_asset_to_local(self, storage, asset_path: str, local_dest: str) -> None:
+        """Helper to download assets from StorageProvider or HTTP URLs to local temp path."""
+        if asset_path.startswith("http://") or asset_path.startswith("https://"):
+            import httpx
+            async with httpx.AsyncClient() as client:
+                res = await client.get(asset_path)
+                if res.status_code != 200:
+                    raise RenderError(f"Failed downloading external stock asset: {asset_path}")
+                data_bytes = res.content
+        else:
+            stream = await storage.download(asset_path)
+            data_bytes = stream.getvalue()
+
+        with open(local_dest, "wb") as f:
+            f.write(data_bytes)
+
+    async def render_video(self, job_id: Any) -> GeneratedAsset:
+        """Downloads, letterboxes, composites, concatenates, transcribes, and encodes the final MP4 video."""
+        clean_job_id = UUID(str(job_id)) if not isinstance(job_id, UUID) else job_id
+
+        # 1. Retrieve job & project metadata
+        job = job_repository.get(self.db, clean_job_id)
+        if not job:
+            raise NotFoundError(f"Job {job_id} not found.")
+
+        project = project_repository.get(self.db, job.project_id)
+        
+        # Determine aspect ratio resolutions
+        aspect_ratio = project.aspect_ratio or "9:16"
+        width, height = RESOLUTION_MAP.get(aspect_ratio, (1080, 1920))
+
+        # Retrieve scenes in sequential index order
+        scenes = self.db.query(Scene).filter_by(job_id=clean_job_id).order_by(Scene.scene_index).all()
+        if not scenes:
+            raise RenderError("Cannot render video for job with zero planned scenes.")
+
+        # Setup temp storage directory for this job execution
+        temp_dir = os.path.join(settings.TEMP_DIRECTORY, f"render_{clean_job_id}")
+        os.makedirs(temp_dir, exist_ok=True)
+
+        from backend.app.api.dependencies import get_storage_provider
+        storage = get_storage_provider()
+        whisper = WhisperAdapter(storage)
+
+        try:
+            logger.info(f"Initiating render composition pipeline for job {clean_job_id} in {temp_dir}...")
+            
+            # Step A: Process scene-by-scene visual + audio mixing
+            scene_mixed_paths = []
+            global_word_timestamps = []
+            timeline_offset = 0.0
+
+            for idx, scene in enumerate(scenes):
+                # Download scene visual clip (image or video)
+                visual_asset = self.db.query(GeneratedAsset).filter_by(
+                    job_id=job.id,
+                    scene_id=scene.id
+                ).filter(
+                    GeneratedAsset.asset_type.in_([AssetType.VIDEO_CLIP, AssetType.IMAGE])
+                ).first()
+
+                if not visual_asset:
+                    raise RenderError(f"Missing video/image asset for scene index {scene.scene_index}")
+
+                # Download voiceover audio clip
+                voice_asset = self.db.query(GeneratedAsset).filter_by(
+                    job_id=job.id,
+                    scene_id=scene.id,
+                    asset_type=AssetType.VOICEOVER
+                ).first()
+
+                if not voice_asset:
+                    raise RenderError(f"Missing voiceover audio asset for scene index {scene.scene_index}")
+
+                local_vis = os.path.join(temp_dir, f"scene_{idx}_raw.mp4")
+                local_voice = os.path.join(temp_dir, f"scene_{idx}_voice.wav")
+                local_scaled = os.path.join(temp_dir, f"scene_{idx}_scaled.mp4")
+                local_mixed = os.path.join(temp_dir, f"scene_{idx}_mixed.mp4")
+
+                # Download visual and audio files
+                await self._download_asset_to_local(storage, visual_asset.storage_path, local_vis)
+                await self._download_asset_to_local(storage, voice_asset.storage_path, local_voice)
+
+                # Letterbox/scale scene video clip to match project aspect ratio
+                self.composer.scale_and_pad_video(local_vis, local_scaled, width, height)
+
+                # Mix voiceover onto scaled scene video clip
+                self.composer.mix_voiceover_on_video(local_scaled, local_voice, local_mixed)
+                scene_mixed_paths.append(local_mixed)
+
+                # Reconstruct/map word timestamps aligned with the timeline offset
+                words = (scene.narration_text or "").split()
+                word_dur = (scene.duration_seconds or 3.0) / max(len(words), 1)
+                for w_idx, word in enumerate(words):
+                    global_word_timestamps.append(
+                        WordTimestamp(
+                            word=word,
+                            start_time=timeline_offset + w_idx * word_dur,
+                            end_time=timeline_offset + (w_idx + 1) * word_dur
+                        )
+                    )
+                timeline_offset += (scene.duration_seconds or 3.0)
+
+            # Step B: Concatenate scene clips sequentially
+            concat_path = os.path.join(temp_dir, "concat.mp4")
+            self.composer.concatenate_scenes(scene_mixed_paths, concat_path)
+
+            # Step C: Mix backing music under video
+            music_asset = self.db.query(GeneratedAsset).filter_by(
+                job_id=job.id,
+                scene_id=None,
+                asset_type=AssetType.MUSIC
+            ).first()
+
+            final_mixed_path = os.path.join(temp_dir, "mixed_music.mp4")
+            if music_asset:
+                local_music = os.path.join(temp_dir, "music.mp3")
+                await self._download_asset_to_local(storage, music_asset.storage_path, local_music)
+                self.composer.mix_background_music(concat_path, local_music, final_mixed_path, db_level=-18.0)
+            else:
+                shutil.copy(concat_path, final_mixed_path)
+
+            # Step D: Run Whisper transcription and compile subtitles SRT file
+            srt_path = os.path.join(temp_dir, "subtitles.srt")
+            sub_storage_path = f"{settings.ENVIRONMENT}/{clean_job_id}/output/subtitles.srt"
+            
+            # Execute Whisper transcription to local SRT + upload to storage
+            srt_url = await whisper.transcribe_audio_to_srt_url(
+                audio_path_local=final_mixed_path,
+                word_timestamps=global_word_timestamps,
+                storage_path=sub_storage_path
+            )
+
+            # Register subtitles as a GeneratedAsset
+            sub_asset = GeneratedAsset(
+                job_id=job.id,
+                scene_id=None,
+                asset_type=AssetType.SUBTITLE_FILE,
+                generator_name="whisper",
+                storage_path=srt_url,
+                generation_cost=Decimal("0.0000"),
+                status=AssetStatus.GENERATED
+            )
+            self.db.add(sub_asset)
+
+            # Step E: Burn subtitles SRT track and execute final encode
+            final_mp4_path = os.path.join(temp_dir, "final.mp4")
+            self.composer.burn_subtitles_and_encode(
+                video_path=final_mixed_path,
+                srt_path=srt_path,
+                output_path=final_mp4_path,
+                bitrate_kbps=4000
+            )
+
+            # Step F: Upload final video file to StorageProvider
+            final_storage_path = f"{settings.ENVIRONMENT}/{clean_job_id}/output/final.mp4"
+            with open(final_mp4_path, "rb") as final_f:
+                final_buffer = BytesIO(final_f.read())
+            
+            uploaded_mp4_url = await storage.upload(final_storage_path, final_buffer, "video/mp4")
+
+            # Register Final Video GeneratedAsset
+            final_asset = GeneratedAsset(
+                job_id=job.id,
+                scene_id=None,
+                asset_type=AssetType.VIDEO_CLIP,
+                generator_name="ffmpeg",
+                storage_path=uploaded_mp4_url,
+                generation_cost=Decimal("0.0000"),
+                status=AssetStatus.GENERATED
+            )
+            self.db.add(final_asset)
+            
+            # Log cost ledger record for the render stage
+            # Estimating cost proportional to real rendering duration overhead
+            render_duration = timeline_offset
+            estimated_gpu_seconds = render_duration * 1.5
+            self._log_cost(
+                job_id=clean_job_id,
+                stage=CostStage.RENDER,
+                estimated_cost=estimated_gpu_seconds,
+                unit="gpu_seconds"
+            )
+
+            self.db.commit()
+            return final_asset
+
+        except Exception as e:
+            logger.error(f"Unhandled render pipeline error for job {clean_job_id}: {e}")
+            raise e
+            
+        finally:
+            # Clean up temp folder regardless of success or failure
+            if os.path.exists(temp_dir):
+                logger.info(f"Cleaning up rendering temp directory: {temp_dir}")
+                shutil.rmtree(temp_dir)

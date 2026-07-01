@@ -1,10 +1,12 @@
 from abc import ABC, abstractmethod
+from typing import Optional
 from pydantic import BaseModel
 
 class MusicGenerationRequest(BaseModel):
     prompt: str
     duration_seconds: float
     tempo_bpm: int = 120
+    storage_path: Optional[str] = None
 
 class MusicGenerationResponse(BaseModel):
     audio_url: str  # S3 URL of the synthesized audio track (MP3/WAV)

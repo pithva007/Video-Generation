@@ -39,7 +39,8 @@ def research_script_task(self, job_id: str, project_id: str) -> Dict[str, Any]:
         orchestrator = ResearchOrchestrator(db, llm, research, asset_source)
         
         # Bridge the async orchestrator execution synchronously
-        asyncio.run(orchestrator.run_research(job_id))
+        from backend.app.workers.celery_app import run_async_in_thread
+        run_async_in_thread(orchestrator.run_research(job_id))
         
         db.close()
         return {"status": "success", "job_id": job_id}

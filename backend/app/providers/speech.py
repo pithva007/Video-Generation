@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import List
+from typing import List, Optional
 from pydantic import BaseModel
 
 class WordTimestamp(BaseModel):
@@ -11,6 +11,7 @@ class SpeechGenerationRequest(BaseModel):
     text: str
     voice_profile_id: str
     speed_factor: float = 1.0
+    storage_path: Optional[str] = None
 
 class SpeechGenerationResponse(BaseModel):
     audio_url: str  # S3 URL of the generated audio (WAV/MP3)

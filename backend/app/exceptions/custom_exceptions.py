@@ -125,3 +125,19 @@ class InvalidStateTransitionError(BaseAppException):
             details=details
         )
 
+
+class AdapterUnavailableError(ExternalServiceError):
+    """Exception raised when a model adapter is unconfigured or unavailable."""
+    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None):
+        super().__init__(message=message, details=details)
+        self.error_code = "ADAPTER_UNAVAILABLE"
+        self.status_code = 503
+
+
+class RenderError(ExternalServiceError):
+    """Exception raised when video rendering or composition fails."""
+    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None):
+        super().__init__(message=message, details=details)
+        self.error_code = "RENDER_ERROR"
+        self.status_code = 500
+

@@ -47,6 +47,14 @@ class Settings(BaseSettings):
     REPLICATE_API_TOKEN: Optional[str] = None
     ELEVENLABS_API_KEY: Optional[str] = None
 
+    # AI Model Adapter Endpoints (Phase 6)
+    FLUX_API_URL: Optional[str] = None
+    WAN_API_URL: Optional[str] = None
+    LTX_API_URL: Optional[str] = None
+    COGVIDEOX_API_URL: Optional[str] = None
+    XTTS_API_URL: Optional[str] = None
+    AUDIOCRAFT_API_URL: Optional[str] = None
+
     # Cost Calculation Token Rates (per 1k tokens)
     LLM_PROMPT_TOKEN_RATE: float = 0.015  # e.g., $0.015/1k tokens
     LLM_COMPLETION_TOKEN_RATE: float = 0.075  # e.g., $0.075/1k tokens
