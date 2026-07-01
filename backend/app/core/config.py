@@ -66,6 +66,14 @@ class Settings(BaseSettings):
     TTL_IMAGE: int = 604800          # 7 days
     TTL_VIDEO_CLIP: int = 604800     # 7 days
 
+    # Optimization Configs (Phase 9)
+    BATCH_WINDOW_SECONDS: int = 10
+    FUZZY_CACHE_THRESHOLD: float = 0.75
+    CIRCUIT_BREAKER_FAILURE_THRESHOLD: int = 5
+    CIRCUIT_BREAKER_RESET_TIMEOUT_SECONDS: int = 60
+    CACHE_TTL_LLM_PLAN: int = 3600
+    WHISPER_MODEL_SIZE: str = "base"
+
     # Logging
     LOG_LEVEL: str = "INFO"
     LOG_FORMAT: str = "json"  # json, console

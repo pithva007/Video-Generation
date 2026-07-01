@@ -86,30 +86,44 @@ class AssetGenerationOrchestrator:
         prompt = scene.visual_prompt or scene.visual_description or "A beautiful cinematic visual."
         aspect_ratio = project.aspect_ratio
         
-        # Step A: Image Generation (FLUX)
+        # Step A: Image Generation (FLUX) with Batching support
         from backend.app.api.dependencies import get_storage_provider
         storage = get_storage_provider()
-        
-        flux = FLUXAdapter(storage)
         image_path = f"{settings.ENVIRONMENT}/{clean_job_id}/generating_assets/image/scene_{scene.scene_index}.png"
-        
-        try:
-            img_res = await flux.generate_image(ImageGenerationRequest(
+
+        if settings.BATCH_WINDOW_SECONDS > 0:
+            from backend.app.services.batch_image_queue import BatchImageQueue
+            batch_queue = BatchImageQueue()
+            prompt_hash = await batch_queue.add_request(
+                job_id=str(clean_job_id),
+                scene_id=str(clean_scene_id),
                 prompt=prompt,
                 aspect_ratio=aspect_ratio,
-                storage_path=image_path
-            ))
-            
-            # Log cost
-            self._log_cost(
-                job_id=clean_job_id,
-                stage=CostStage.IMAGE_GEN,
-                estimated_cost=0.03,
-                unit="api_calls"
+                target_image_path=image_path
             )
-        except Exception as e:
-            logger.error(f"FLUX image generation failed for scene {scene_id}: {e}")
-            raise e
+            # Wait for batch worker to generate the image
+            result = await batch_queue.wait_for_result(prompt_hash)
+            if not result:
+                raise ExternalServiceError(f"Batch image generation timed out for hash {prompt_hash}")
+        else:
+            flux = FLUXAdapter(storage)
+            try:
+                img_res = await flux.generate_image(ImageGenerationRequest(
+                    prompt=prompt,
+                    aspect_ratio=aspect_ratio,
+                    storage_path=image_path
+                ))
+                
+                # Log cost
+                self._log_cost(
+                    job_id=clean_job_id,
+                    stage=CostStage.IMAGE_GEN,
+                    estimated_cost=0.03,
+                    unit="api_calls"
+                )
+            except Exception as e:
+                logger.error(f"FLUX image generation failed for scene {scene_id}: {e}")
+                raise e
 
         # Step B: Video Generation Fallback Chain (Wan -> LTX -> CogVideoX)
         adapters = [

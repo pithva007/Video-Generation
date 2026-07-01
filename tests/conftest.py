@@ -20,6 +20,12 @@ engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 @pytest.fixture(scope="session", autouse=True)
+def disable_batching_by_default() -> None:
+    """Disables batching by default in unit/integration tests to run them synchronously."""
+    from backend.app.core.config import settings
+    settings.BATCH_WINDOW_SECONDS = 0
+
+@pytest.fixture(scope="session", autouse=True)
 def setup_test_db() -> Generator[None, None, None]:
     """Creates schema tables on test suite initialization and cleans them up after."""
     Base.metadata.create_all(bind=engine)
@@ -56,6 +62,19 @@ def db_session() -> Generator[Session, None, None]:
     session.close()
     transaction.rollback()
     connection.close()
+
+
+@pytest.fixture(autouse=True)
+def flush_redis() -> Generator[None, None, None]:
+    """Flushes Redis database before each test run to ensure strict isolation."""
+    import redis
+    from backend.app.core.config import settings
+    try:
+        r = redis.from_url(settings.REDIS_URL)
+        r.flushdb()
+    except Exception:
+        pass
+    yield
 
 
 @pytest.fixture(autouse=True)

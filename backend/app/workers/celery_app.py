@@ -20,6 +20,7 @@ celery_app = Celery(
         "backend.app.workers.cleanup_tasks",
         "backend.app.workers.notification_tasks",
         "backend.app.workers.asset_tasks",
+        "backend.app.workers.batch_tasks",
     ]
 )
 
@@ -32,16 +33,17 @@ celery_app.conf.update(
     enable_utc=True,
     # Route tasks to distinct queues for hardware isolation
     task_routes={
-        "backend.app.workers.research_tasks.*": {"queue": "research"},
-        "backend.app.workers.planning_tasks.*": {"queue": "planning"},
-        "backend.app.workers.image_tasks.*": {"queue": "image"},
-        "backend.app.workers.video_tasks.*": {"queue": "video"},
-        "backend.app.workers.speech_tasks.*": {"queue": "audio"},
-        "backend.app.workers.subtitle_tasks.*": {"queue": "audio"},
-        "backend.app.workers.rendering_tasks.*": {"queue": "rendering"},
-        "backend.app.workers.cleanup_tasks.*": {"queue": "cleanup"},
-        "backend.app.workers.notification_tasks.*": {"queue": "cleanup"},
-        "backend.app.workers.asset_tasks.*": {"queue": "video"},
+        "backend.app.workers.research_tasks.*": {"queue": "queue.research"},
+        "backend.app.workers.planning_tasks.*": {"queue": "queue.planning"},
+        "backend.app.workers.image_tasks.*": {"queue": "queue.image_gen"},
+        "backend.app.workers.video_tasks.*": {"queue": "queue.video_gen"},
+        "backend.app.workers.speech_tasks.*": {"queue": "queue.voice_gen"},
+        "backend.app.workers.subtitle_tasks.*": {"queue": "queue.voice_gen"},
+        "backend.app.workers.rendering_tasks.*": {"queue": "queue.render"},
+        "backend.app.workers.cleanup_tasks.*": {"queue": "queue.research"},
+        "backend.app.workers.notification_tasks.*": {"queue": "queue.research"},
+        "backend.app.workers.asset_tasks.*": {"queue": "queue.video_gen"},
+        "backend.app.workers.batch_tasks.*": {"queue": "queue.image_gen"},
     },
     # Ensure tasks are acknowledged only after successful completion
     task_acks_late=True,
@@ -49,6 +51,15 @@ celery_app.conf.update(
     # Max task execution configurations
     task_time_limit=900,  # 15 minutes max
 )
+
+# Include cleanup task in Celery Beat schedule to run daily at midnight
+from celery.schedules import crontab
+celery_app.conf.beat_schedule = {
+    "daily-storage-cleanup": {
+        "task": "backend.app.workers.cleanup_tasks.storage_cleanup_task",
+        "schedule": crontab(hour=0, minute=0),
+    }
+}
 
 
 def run_async_in_thread(coro):

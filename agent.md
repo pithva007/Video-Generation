@@ -238,15 +238,29 @@ To support generating hundreds of videos daily:
 
 To support a business-level target SLA of **250 videos/day**, we establish the following computing throughput constraints:
 
-* **Production Assumptions**:
-  - Target Volume: $V = 250$ videos/day
-  - Processing Latency: $T = 6$ minutes per video (GPU-bound generation pipeline)
-  - Daily Total Compute Minutes: $250 \times 6 = 1500$ GPU minutes/day
-  - Single Worker Max Capacity: $24 \text{ hours} \times 60 \text{ minutes} = 1440$ compute minutes/day
+### Production Assumptions
+* **Daily Target Volume**: $V = 250$ videos/day.
+* **Processing Latency**: $T = 6$ minutes per video (GPU-bound generation pipeline).
+* **Daily Total Compute Minutes**: $250 \times 6 = 1500$ GPU minutes/day.
+* **Single Worker Max Capacity**: $24 \text{ hours} \times 60 \text{ minutes} = 1440$ compute minutes/day.
+* **Minimum Concurrent Workers**: $\text{ceil}(1500 / 1440) = 1.04$ workers at $100\%$ theoretical load.
+* **Safety Margin**: Applying a **70% utilization safety buffer** to handle load spikes and scheduling overheads:
+  $$\text{Target Workers} = \text{ceil}\left(\frac{1.04}{0.70}\right) = 2 \text{ concurrent worker slots}$$
+* **Queue Configuration**: We configure a baseline capacity constraint of **3 concurrent worker execution slots** in the `WorkerCapacity` table for the GPU-bound `queue.video_gen` queue.
 
-* **Concurrence Math**:
-  - Minimum Concurrent Workers: $\text{ceil}(1500 / 1440) = 1.04$ workers at $100\%$ theoretical load.
-  - Applying a **70% utilization safety buffer** to handle load spikes and scheduling overheads:
-    $$\text{Target Workers} = \text{ceil}\left(\frac{1.04}{0.70}\right) = 2 \text{ concurrent worker slots}$$
-  - We configure a baseline constraint of **3 concurrent worker execution slots** in the `WorkerCapacity` table for the GPU-bound `video` queue.
+### Dedicated Queues Routing Matrix
+To achieve hardware isolation and prevent CPU/GPU bottlenecks, tasks are routed to the following dedicated queues:
+1. `queue.research`: Web search, scraping, and stock asset pre-warming (CPU/Network-bound).
+2. `queue.planning`: LLM scene breakdown and visually-grounded prompt planning (API-bound).
+3. `queue.image_gen`: FLUX image generation and the centralized batching queue (GPU/API-bound).
+4. `queue.video_gen`: Wan/LTX/CogVideoX video clip generation (Heavy GPU-bound).
+5. `queue.voice_gen`: ElevenLabs voiceover generation and subtitle extraction (API/CPU-bound).
+6. `queue.render`: FFmpeg timeline compositing, audio mixing, and video rendering (Heavy CPU/IO-bound).
+
+### Phase 9 Optimization Targets & Caching SLA
+* **Fuzzy Research Cache**: Uses Redis keyword matching (Jaccard similarity threshold $\ge 0.75$). Anticipates a $\ge 40\%$ reduction in duplicate external Tavily search requests.
+* **Planning Cache**: Uses MD5/SHA256 script hashing to re-hydrate scene structure instantly with $0.00$ token cost.
+* **Cross-Job Asset Batching**: Gathers FLUX visual requests within a configurable `BATCH_WINDOW_SECONDS` window to deduplicate identical visual generation prompts, reducing FLUX API call volume by $\ge 30\%$.
+* **Circuit Breakers**: Activates failure throttling (3 error limit, 30s cool-down, exponential backoff + jitter) on Tavily, Pexels, and Anthropic APIs to shield downstream workers from system cascades.
+* **Storage Reclaim**: Runs daily at midnight via Celery Beat, purging files for expired artifacts and cleaning orphaned temp render directories older than 24 hours.
 

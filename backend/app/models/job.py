@@ -1,7 +1,7 @@
 import uuid
 from enum import Enum
 from datetime import datetime, timezone
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, Boolean, Enum as SQLEnum
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, Boolean, Enum as SQLEnum, JSON
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from backend.app.models.base import Base
@@ -66,6 +66,7 @@ class JobStatusHistory(Base):
     reason = Column(Text, nullable=True)
     worker_name = Column(String(100), nullable=True)
     timestamp = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+    stage_metadata = Column(JSON, nullable=True)
 
     # Relationships
     job = relationship("Job", back_populates="status_histories")

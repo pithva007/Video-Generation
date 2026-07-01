@@ -12,6 +12,7 @@ from backend.app.exceptions.custom_exceptions import (
     InvalidStateTransitionError,
     AdapterUnavailableError,
     RenderError,
+    CircuitOpenError,
 )
 
 __all__ = [
@@ -28,4 +29,5 @@ __all__ = [
     "InvalidStateTransitionError",
     "AdapterUnavailableError",
     "RenderError",
+    "CircuitOpenError",
 ]

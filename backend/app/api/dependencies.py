@@ -188,3 +188,26 @@ def verify_api_key(
         )
 
     return api_key_record.workspace_id
+
+
+def require_workspace_owner(
+    x_workspace_id: UUID = Header(..., description="Active Workspace ID Header"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+) -> UUID:
+    """Verifies that the authenticated user is the owner of the active workspace."""
+    from backend.app.models.workspace import WorkspaceMembership, WorkspaceRole
+    from sqlalchemy import select
+
+    stmt = select(WorkspaceMembership).where(
+        WorkspaceMembership.workspace_id == x_workspace_id,
+        WorkspaceMembership.user_id == current_user.id,
+        WorkspaceMembership.role == WorkspaceRole.OWNER
+    )
+    membership = db.execute(stmt).scalar_one_or_none()
+    if not membership:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Requires workspace owner privilege."
+        )
+    return x_workspace_id

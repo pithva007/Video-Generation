@@ -17,6 +17,7 @@ from backend.app.api.auth import router as auth_router
 from backend.app.api.users import router as users_router
 from backend.app.api.storage import router as storage_router
 from backend.app.api.health import router as health_router
+from backend.app.api.metrics import router as metrics_router
 
 # Setup structured logger configurations
 setup_logging()
@@ -85,6 +86,7 @@ app.include_router(projects_router, prefix="/api/v1")
 app.include_router(jobs_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")
 app.include_router(storage_router, prefix="/api/v1")
+app.include_router(metrics_router, prefix="/api/v1")
 
 # Mount health checks both at root (for system probes) and under v1 group
 app.include_router(health_router)

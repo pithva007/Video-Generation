@@ -148,30 +148,36 @@ class PexelsAssetSourceProvider(AssetSourceProvider):
             return []
 
     async def find_assets(self, request: AssetSourceRequest) -> AssetSourceResponse:
-        start_time = time.time()
-        results = []
+        from backend.app.services.circuit_breaker import CircuitBreaker
+        breaker = CircuitBreaker()
 
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            tasks = []
-            for kw in request.keywords:
-                tasks.append(self._search_keyword_photos(client, kw, request.max_results_per_keyword))
-                tasks.append(self._search_keyword_videos(client, kw, request.max_results_per_keyword))
-            
-            task_outputs = await asyncio.gather(*tasks, return_exceptions=True)
-            for out in task_outputs:
-                if isinstance(out, Exception):
-                    logger.error(f"Pexels query task error: {out}")
-                    continue
-                results.extend(out)
+        async def _execute() -> AssetSourceResponse:
+            start_time = time.time()
+            results = []
 
-        # Filter duplicates by url
-        unique_assets = {}
-        for item in results:
-            if item.url and item.url not in unique_assets:
-                unique_assets[item.url] = item
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                tasks = []
+                for kw in request.keywords:
+                    tasks.append(self._search_keyword_photos(client, kw, request.max_results_per_keyword))
+                    tasks.append(self._search_keyword_videos(client, kw, request.max_results_per_keyword))
+                
+                task_outputs = await asyncio.gather(*tasks, return_exceptions=True)
+                for out in task_outputs:
+                    if isinstance(out, Exception):
+                        logger.error(f"Pexels query task error: {out}")
+                        raise out
+                    results.extend(out)
 
-        latency = time.time() - start_time
-        return AssetSourceResponse(
-            assets=list(unique_assets.values()),
-            latency_seconds=round(latency, 3)
-        )
+            # Filter duplicates by url
+            unique_assets = {}
+            for item in results:
+                if item.url and item.url not in unique_assets:
+                    unique_assets[item.url] = item
+
+            latency = time.time() - start_time
+            return AssetSourceResponse(
+                assets=list(unique_assets.values()),
+                latency_seconds=round(latency, 3)
+            )
+
+        return await breaker.call("pexels", _execute)

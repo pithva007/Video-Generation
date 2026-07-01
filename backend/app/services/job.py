@@ -54,7 +54,7 @@ class JobService:
         self.db.commit()
 
         # 2. Check Admission capacity gate
-        if not capacity_service.can_accept_job("video"):
+        if not capacity_service.can_accept_job("queue.video_gen"):
             job.queued_reason = "capacity_limited"
             self.db.add(job)
             self.db.commit()
@@ -87,7 +87,7 @@ class JobService:
             )
 
             # Increment active capacity count
-            capacity_service.increment_in_flight("video")
+            capacity_service.increment_in_flight("queue.video_gen")
 
             # Log execution event
             audit_log_repository.create(
@@ -161,6 +161,6 @@ class JobService:
 
         # Decrement capacity slots
         capacity_service = CapacityService(self.db)
-        capacity_service.decrement_in_flight("video")
+        capacity_service.decrement_in_flight("queue.video_gen")
 
         return job

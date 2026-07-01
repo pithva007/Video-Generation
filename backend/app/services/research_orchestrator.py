@@ -183,13 +183,16 @@ class ResearchOrchestrator:
                 self.db.commit()
 
                 # Record zero cost ledger with note
-                self._log_cost(
-                    job_id=str(job.id),
+                ledger = CostLedger(
+                    job_id=job.id,
                     stage=CostStage.RESEARCH,
-                    estimated_cost=0.0,
-                    unit="api_calls",
-                    note=f"Cache hit reuse for topic_hash: {topic_hash}"
+                    estimated_cost=Decimal("0.0000"),
+                    actual_cost=Decimal("0.0000"),
+                    cache_type="direct_hit",
+                    unit="api_calls"
                 )
+                self.db.add(ledger)
+                self.db.commit()
 
                 # Transition to research_complete
                 self.state_machine.transition_to(
@@ -197,7 +200,101 @@ class ResearchOrchestrator:
                     to_status=JobStatus.RESEARCH_COMPLETE,
                     reason="Research completed via cache hit."
                 )
+
+                # Dispatch prewarm task
+                from backend.app.workers.celery_app import celery_app
+                celery_app.send_task(
+                    "backend.app.workers.research_tasks.prewarm_stock_assets_task",
+                    args=[str(job_id)],
+                    queue="queue.research"
+                )
                 return created_artifacts
+
+            # Check for fuzzy match on cache miss
+            logger.info(f"Direct cache miss for topic hash '{topic_hash}'. Searching for fuzzy matches...")
+            fuzzy_hit_hash = None
+            from backend.app.services.circuit_breaker import redis_client
+            if redis_client:
+                try:
+                    cursor = 0
+                    while True:
+                        cursor, keys = redis_client.scan(cursor=cursor, match="research:keywords:*", count=100)
+                        for key in keys:
+                            cached_kw_raw = redis_client.get(key)
+                            if cached_kw_raw:
+                                cached_kw = json.loads(cached_kw_raw)
+                                set_a = set(keywords)
+                                set_b = set(cached_kw)
+                                if set_a or set_b:
+                                    intersection = len(set_a & set_b)
+                                    union = len(set_a | set_b)
+                                    similarity = intersection / union
+                                    if similarity >= settings.FUZZY_CACHE_THRESHOLD:
+                                        fuzzy_hit_hash = key.split("research:keywords:")[-1]
+                                        logger.info(f"Fuzzy cache hit! Match found: '{fuzzy_hit_hash}' with similarity {similarity:.2f}")
+                                        break
+                        if cursor == 0 or fuzzy_hit_hash:
+                            break
+                except Exception as e:
+                    logger.error(f"Fuzzy cache matching failed: {e}")
+
+            if fuzzy_hit_hash:
+                # Load artifacts of the fuzzy match
+                cached_data = {}
+                fuzzy_cache_hit = True
+                for at in artifact_types:
+                    key = f"research:{fuzzy_hit_hash}:{at}"
+                    val = redis_manager.get(key)
+                    if val is not None:
+                        cached_data[at] = val
+                    else:
+                        fuzzy_cache_hit = False
+
+                if fuzzy_cache_hit:
+                    created_artifacts = []
+                    for at, items in cached_data.items():
+                        for item in items:
+                            db_art = ResearchArtifact(
+                                job_id=job.id,
+                                artifact_type=ArtifactType(at),
+                                source_url=item.get("source_url"),
+                                source_type=SourceType(item.get("source_type")),
+                                license_status=LicenseStatus(item.get("license_status")),
+                                content_hash=item.get("content_hash"),
+                                cached_until=datetime.fromisoformat(item.get("cached_until")) if item.get("cached_until") else None
+                            )
+                            self.db.add(db_art)
+                            created_artifacts.append(db_art)
+                    
+                    self.db.commit()
+
+                    # Record zero cost ledger with note and cache_type="fuzzy_hit"
+                    ledger = CostLedger(
+                        job_id=job.id,
+                        stage=CostStage.RESEARCH,
+                        estimated_cost=Decimal("0.0000"),
+                        actual_cost=Decimal("0.0000"),
+                        cache_type="fuzzy_hit",
+                        unit="api_calls"
+                    )
+                    self.db.add(ledger)
+                    self.db.commit()
+
+                    # Transition to research_complete
+                    self.state_machine.transition_to(
+                        job_id=job_id,
+                        to_status=JobStatus.RESEARCH_COMPLETE,
+                        reason=f"Research completed via fuzzy cache hit on '{fuzzy_hit_hash}'."
+                    )
+
+                    # Dispatch prewarm task
+                    from backend.app.workers.celery_app import celery_app
+                    celery_app.send_task(
+                        "backend.app.workers.research_tasks.prewarm_stock_assets_task",
+                        args=[str(job_id)],
+                        queue="queue.research"
+                    )
+                    return created_artifacts
 
             # 3. Cache Miss - Execute Web Search Fact Extraction
             logger.info(f"Cache MISS for topic hash '{topic_hash}'. Performing live research API calls.")
@@ -349,11 +446,31 @@ class ResearchOrchestrator:
                     
                 redis_manager.set(key, items, ttl_seconds=ttl)
 
+            # Save keywords for Jaccard similarity scans
+            try:
+                from backend.app.services.circuit_breaker import redis_client
+                if redis_client:
+                    redis_client.setex(
+                        f"research:keywords:{topic_hash}",
+                        settings.TTL_FACT,
+                        json.dumps(keywords)
+                    )
+            except Exception as e:
+                logger.error(f"Failed to cache research keywords in Redis: {e}")
+
             # 7. Transition to research_complete
             self.state_machine.transition_to(
                 job_id=job_id,
                 to_status=JobStatus.RESEARCH_COMPLETE,
                 reason="Research fact extraction and asset mapping complete."
+            )
+
+            # Dispatch prewarm task
+            from backend.app.workers.celery_app import celery_app
+            celery_app.send_task(
+                "backend.app.workers.research_tasks.prewarm_stock_assets_task",
+                args=[str(job_id)],
+                queue="queue.research"
             )
             return created_artifacts
 

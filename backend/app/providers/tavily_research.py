@@ -66,32 +66,38 @@ class TavilyResearchProvider(ResearchProvider):
             return []
 
     async def perform_research(self, request: ResearchRequest) -> ResearchResponse:
-        start_time = time.time()
-        results = []
+        from backend.app.services.circuit_breaker import CircuitBreaker
+        breaker = CircuitBreaker()
 
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            tasks = [
-                self._search_single_query(client, q, request.max_results_per_query)
-                for q in request.queries
-            ]
-            
-            # Execute queries in parallel
-            task_outputs = await asyncio.gather(*tasks, return_exceptions=True)
-            
-            for out in task_outputs:
-                if isinstance(out, Exception):
-                    logger.error(f"Research query execution exception: {out}")
-                    continue
-                results.extend(out)
+        async def _execute() -> ResearchResponse:
+            start_time = time.time()
+            results = []
 
-        # De-duplicate results by URL
-        unique_results = {}
-        for item in results:
-            if item.url not in unique_results:
-                unique_results[item.url] = item
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                tasks = [
+                    self._search_single_query(client, q, request.max_results_per_query)
+                    for q in request.queries
+                ]
+                
+                # Execute queries in parallel
+                task_outputs = await asyncio.gather(*tasks, return_exceptions=True)
+                
+                for out in task_outputs:
+                    if isinstance(out, Exception):
+                        logger.error(f"Research query execution exception: {out}")
+                        raise out
+                    results.extend(out)
 
-        latency = time.time() - start_time
-        return ResearchResponse(
-            results=list(unique_results.values()),
-            latency_seconds=round(latency, 3)
-        )
+            # De-duplicate results by URL
+            unique_results = {}
+            for item in results:
+                if item.url not in unique_results:
+                    unique_results[item.url] = item
+
+            latency = time.time() - start_time
+            return ResearchResponse(
+                results=list(unique_results.values()),
+                latency_seconds=round(latency, 3)
+            )
+
+        return await breaker.call("tavily", _execute)

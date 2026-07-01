@@ -141,3 +141,11 @@ class RenderError(ExternalServiceError):
         self.error_code = "RENDER_ERROR"
         self.status_code = 500
 
+
+class CircuitOpenError(ExternalServiceError):
+    """Exception raised when calls to a provider are blocked by an open circuit breaker."""
+    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None):
+        super().__init__(message=message, details=details)
+        self.error_code = "CIRCUIT_OPEN"
+        self.status_code = 503
+

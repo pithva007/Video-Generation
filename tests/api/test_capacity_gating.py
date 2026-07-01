@@ -13,7 +13,7 @@ def test_capacity_admission_operational(client: TestClient, db_session: Session)
 
     # Seed capacity configuration: 5 concurrent limits, 0 active
     capacity = WorkerCapacity(
-        queue_name="video",
+        queue_name="queue.video_gen",
         max_concurrent_jobs=5,
         max_jobs_per_day=250,
         current_in_flight_count=0
@@ -57,7 +57,7 @@ def test_capacity_admission_gated_when_saturated(client: TestClient, db_session:
 
     # Seed capacity configuration: 1 concurrent limits, 1 active (already saturated!)
     capacity = WorkerCapacity(
-        queue_name="video",
+        queue_name="queue.video_gen",
         max_concurrent_jobs=1,
         max_jobs_per_day=250,
         current_in_flight_count=1

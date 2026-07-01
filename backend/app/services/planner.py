@@ -2,10 +2,14 @@ import re
 import json
 import logging
 import asyncio
+import hashlib
+import redis
 from decimal import Decimal
 from typing import List, Tuple, Dict, Any, Optional, Set
-from sqlalchemy.orm import Session
+
 from backend.app.core.config import settings
+redis_client = redis.from_url(settings.REDIS_URL, decode_responses=True)
+from sqlalchemy.orm import Session
 from backend.app.exceptions.custom_exceptions import ExternalServiceError, NotFoundError, ValidationError
 from backend.app.models.job import Job, JobStatus
 from backend.app.models.project import Project, Scene, ScenePrompt, ResearchArtifact, CostLedger, CostStage, SceneType, SceneStatus
@@ -102,6 +106,11 @@ class PlannerService:
                     f"Validation failed: Scene links non-existent or hallucinated ResearchArtifact ID '{linked_id}'."
                 )
 
+    def _hash_plan_key(self, title: str, script: str, style: str) -> str:
+        combined = f"{title}:{script}:{style}"
+        h = hashlib.sha256(combined.encode("utf-8")).hexdigest()
+        return f"llm_plan:{h}"
+
     async def plan_and_persist_scenes(self, job_id: str) -> List[Scene]:
         """Ties together scene breakdown generation, scene prompt creation, validation, and db persist."""
         job = job_repository.get(self.db, job_id)
@@ -112,7 +121,91 @@ class PlannerService:
         if not project:
             raise NotFoundError("Project not found.")
 
-        # Transition state to planning
+        # Hash inputs to check cache
+        plan_key = self._hash_plan_key(project.title, project.script, project.style)
+        cached_plan = None
+        try:
+            cached_plan_raw = redis_client.get(plan_key)
+            if cached_plan_raw:
+                cached_plan = json.loads(cached_plan_raw)
+        except Exception as e:
+            logger.error(f"Redis cache check failed: {e}")
+
+        if cached_plan:
+            logger.info(f"LLM Plan Cache HIT for job {job.id}")
+            
+            # Transition state to planning
+            self.state_machine.transition_to(
+                job_id=job_id,
+                to_status=JobStatus.PLANNING,
+                reason="Planner Service initiated (Cache Hit)."
+            )
+
+            # Write CostLedger with 0 actual cost
+            ledger = CostLedger(
+                job_id=job.id,
+                stage=CostStage.PLANNING,
+                estimated_cost=Decimal("0.0000"),
+                actual_cost=Decimal("0.0000"),
+                cache_type="plan_hit",
+                unit="tokens"
+            )
+            self.db.add(ledger)
+            self.db.commit()
+
+            # Reconstruct Scenes & ScenePrompts from cached list
+            created_scenes = []
+            for scene_data in cached_plan:
+                s_data = scene_data["scene"]
+                p_data = scene_data["prompt"]
+
+                scene = Scene(
+                    project_id=project.id,
+                    job_id=job.id,
+                    scene_index=s_data["scene_index"],
+                    scene_type=SceneType(s_data["scene_type"]),
+                    script_excerpt=s_data["script_excerpt"],
+                    narration_text=s_data["narration_text"],
+                    visual_description=s_data["visual_description"],
+                    subtitle_overlay=s_data["subtitle_overlay"],
+                    status=SceneStatus.PLANNED,
+                    duration_seconds=float(s_data["duration_seconds"])
+                )
+                self.db.add(scene)
+                self.db.flush()
+
+                scene_prompt = ScenePrompt(
+                    scene_id=scene.id,
+                    visual_prompt=p_data["visual_prompt"],
+                    camera_notes=p_data["camera_notes"],
+                    style_notes=p_data["style_notes"],
+                    duration_seconds=scene.duration_seconds
+                )
+                self.db.add(scene_prompt)
+
+                # Link research artifacts if they are present in the current database for this job
+                artifacts = self.db.query(ResearchArtifact).filter_by(job_id=job.id).all()
+                available_artifact_ids = {str(a.id) for a in artifacts}
+                from uuid import UUID
+                for linked_id in p_data.get("linked_artifact_ids", []):
+                    if str(linked_id) in available_artifact_ids:
+                        art_obj = self.db.query(ResearchArtifact).filter_by(id=UUID(str(linked_id))).first()
+                        if art_obj:
+                            scene_prompt.research_artifacts.append(art_obj)
+
+                created_scenes.append(scene)
+
+            self.db.commit()
+
+            # Transition state to planning_complete
+            self.state_machine.transition_to(
+                job_id=job_id,
+                to_status=JobStatus.PLANNING_COMPLETE,
+                reason="Script breakdown and visual prompt (Cache Hit) completed."
+            )
+            return created_scenes
+
+        # Transition state to planning (Cache Miss)
         self.state_machine.transition_to(
             job_id=job_id,
             to_status=JobStatus.PLANNING,
@@ -180,12 +273,12 @@ class PlannerService:
                 # Retries exhausted
                 raise ValidationError(f"Failed to generate valid scene plan after {max_retries} attempts. Last error: {last_err}")
 
-            # If research was empty or keywords list had elements missing from the research, log planning gaps
             if not artifacts:
                 logger.info("planning_gap: No grounding research artifacts available to guide this scene plan.")
 
             created_scenes = []
             sys_s, user_s = get_prompt_templates("scene_prompt.md", "SCENE_PROMPT_SYSTEM_PROMPT")
+            refined_prompts_to_cache = []
 
             # 2. Refine Visual prompts per scene
             for s_data in scenes_list:
@@ -261,7 +354,46 @@ class PlannerService:
                 self.db.add(scene_prompt)
                 created_scenes.append(scene)
 
+                # Save for the cache write path
+                refined_prompts_to_cache.append({
+                    "prompt_data": prompt_data,
+                    "linked_ids": [str(lid) for lid in linked_ids],
+                    "s_data": s_data,
+                    "s_type": s_type.value,
+                    "s_index": s_index
+                })
+
             self.db.commit()
+
+            # Cache the plan
+            plan_to_cache = []
+            for item in refined_prompts_to_cache:
+                plan_to_cache.append({
+                    "scene": {
+                        "scene_index": item["s_index"],
+                        "scene_type": item["s_type"],
+                        "script_excerpt": item["s_data"].get("script_excerpt", ""),
+                        "narration_text": item["s_data"].get("narration_text", ""),
+                        "visual_description": item["s_data"].get("visual_description", ""),
+                        "duration_seconds": float(item["s_data"].get("duration_seconds", 0.0)),
+                        "subtitle_overlay": item["s_data"].get("subtitle_overlay", ""),
+                    },
+                    "prompt": {
+                        "visual_prompt": item["prompt_data"].get("visual_prompt", ""),
+                        "camera_notes": item["prompt_data"].get("camera_notes", ""),
+                        "style_notes": item["prompt_data"].get("style_notes", ""),
+                        "duration_seconds": float(item["s_data"].get("duration_seconds", 0.0)),
+                        "linked_artifact_ids": item["linked_ids"]
+                    }
+                })
+            try:
+                redis_client.setex(
+                    plan_key,
+                    settings.CACHE_TTL_LLM_PLAN,
+                    json.dumps(plan_to_cache)
+                )
+            except Exception as e:
+                logger.error(f"Failed to write plan cache to Redis: {e}")
 
             # Transition state to planning_complete
             self.state_machine.transition_to(

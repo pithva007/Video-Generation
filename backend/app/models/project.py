@@ -203,6 +203,7 @@ class CostLedger(Base):
     stage = Column(SQLEnum(CostStage, name="cost_stage_enum"), nullable=False)
     estimated_cost = Column(Numeric(10, 4), nullable=False)
     actual_cost = Column(Numeric(10, 4), nullable=True)
+    cache_type = Column(String(50), nullable=True)
     unit = Column(String(50), nullable=False)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 

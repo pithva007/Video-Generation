@@ -1,6 +1,14 @@
 from io import BytesIO
 from backend.app.providers.storage import StorageProvider
 
+import redis
+from backend.app.core.config import settings
+
+try:
+    redis_client = redis.from_url(settings.REDIS_URL, decode_responses=True)
+except Exception:
+    redis_client = None
+
 class StorageService:
     """Service responsible for orchestrating file actions using the active storage provider."""
 
@@ -24,5 +32,24 @@ class StorageService:
         return await self.storage_provider.exists(file_path)
 
     async def generate_download_url(self, file_path: str, expiration_seconds: int = 3600) -> str:
-        """Generates a temporary access link for secure downloading."""
-        return await self.storage_provider.generate_url(file_path, expiration_seconds)
+        """Generates a temporary access link for secure downloading, cached in Redis for 80% of TTL."""
+        cache_key = f"presigned:{file_path}"
+        if redis_client:
+            try:
+                cached_url = redis_client.get(cache_key)
+                if cached_url:
+                    return cached_url
+            except Exception:
+                pass
+
+        url = await self.storage_provider.generate_url(file_path, expiration_seconds)
+
+        if redis_client:
+            try:
+                ttl = int(expiration_seconds * 0.8)
+                if ttl > 0:
+                    redis_client.setex(cache_key, ttl, url)
+            except Exception:
+                pass
+
+        return url

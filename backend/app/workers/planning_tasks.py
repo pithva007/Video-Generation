@@ -4,6 +4,7 @@ from typing import Any, Dict
 from backend.app.workers.celery_app import celery_app
 from backend.app.core.database import SessionLocal
 from backend.app.models.job import JobStatus
+from backend.app.services.job_state_machine import timed_stage
 
 logger = logging.getLogger(__name__)
 
@@ -12,6 +13,7 @@ MAX_RETRIES = 2
 RETRY_DELAY = 30
 
 @celery_app.task(bind=True, max_retries=MAX_RETRIES, default_retry_delay=RETRY_DELAY)
+@timed_stage("planning")
 def generate_timeline_plan_task(self, job_id: str, project_id: str) -> Dict[str, Any]:
     """Celery task division of script into scenes using LLM planning.
 
