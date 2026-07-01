@@ -49,3 +49,7 @@ pytest>=8.2.2
 pytest-asyncio>=0.23.7
 pytest-cov>=5.0.0
 pytest-env>=1.1.3
+python-jose[cryptography]==3.3.0
+
+email-validator
+pydantic[email]

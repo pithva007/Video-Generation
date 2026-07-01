@@ -1,4 +1,3 @@
-version: '3.8'
 
 services:
   # --- PostgreSQL Database ---
@@ -121,6 +120,7 @@ services:
       dockerfile: docker/Dockerfile.worker
     container_name: vg_worker
     restart: always
+    command: celery -A backend.app.workers.celery_app worker --loglevel=info -Q queue.planning,queue.research,queue.image_gen,queue.video_gen,queue.voice_gen,queue.render,queue.cleanup
     environment:
       - ENVIRONMENT=development
       - DEBUG=true
@@ -162,6 +162,7 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.frontend
+      target: development
     container_name: vg_frontend
     restart: always
     ports:
@@ -172,6 +173,8 @@ services:
     volumes:
       - ./frontend:/app
       - /app/node_modules
+      - /app/.next
+    command: npm run dev
     depends_on:
       - backend
     labels:
