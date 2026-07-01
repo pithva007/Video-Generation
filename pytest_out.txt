@@ -1,0 +1,258 @@
+........................................................................ [ 28%]
+.................................................F...................... [ 56%]
+........................................................................ [ 84%]
+.......................................                                  [100%]
+=================================== FAILURES ===================================
+____ TestCircuitBreakerTransitions.test_closed_to_open_on_repeated_failures ____
+
+self = <test_production_hardening.TestCircuitBreakerTransitions object at 0x10d5e0a50>
+
+    @pytest.mark.asyncio
+    async def test_closed_to_open_on_repeated_failures(self):
+        """closed → open after failure_threshold consecutive errors."""
+        provider = f"cb_test_c2o_{uuid4().hex[:8]}"
+        self._reset(provider)
+        breaker = CircuitBreaker()
+    
+        async def bad():
+            raise ValueError("boom")
+    
+        from backend.app.core.config import settings
+        threshold = settings.CIRCUIT_BREAKER_FAILURE_THRESHOLD
+    
+        for _ in range(threshold):
+            try:
+                await breaker.call(provider, bad)
+            except (ValueError, CircuitOpenError):
+                pass
+    
+>       assert CircuitBreaker._get_state(provider) == "open"
+E       AssertionError: assert 'closed' == 'open'
+E         
+E         - open
+E         + closed
+
+tests/unit/test_production_hardening.py:56: AssertionError
+----------------------------- Captured stdout call -----------------------------
+[2026-07-01 12:49:20,746] WARNING in backend.app.services.circuit_breaker: Provider 'cb_test_c2o_127572a4' failed (attempt 1/3): boom. Retrying in 2.07s...
+[2026-07-01 12:49:22,816] WARNING in backend.app.services.circuit_breaker: Provider 'cb_test_c2o_127572a4' failed (attempt 2/3): boom. Retrying in 4.33s...
+[2026-07-01 12:49:27,153] WARNING in backend.app.services.circuit_breaker: Provider 'cb_test_c2o_127572a4' failed (attempt 1/3): boom. Retrying in 2.16s...
+[2026-07-01 12:49:29,316] WARNING in backend.app.services.circuit_breaker: Provider 'cb_test_c2o_127572a4' failed (attempt 2/3): boom. Retrying in 4.63s...
+[2026-07-01 12:49:33,954] WARNING in backend.app.services.circuit_breaker: Provider 'cb_test_c2o_127572a4' failed (attempt 1/3): boom. Retrying in 2.09s...
+[2026-07-01 12:49:36,043] WARNING in backend.app.services.circuit_breaker: Provider 'cb_test_c2o_127572a4' failed (attempt 2/3): boom. Retrying in 3.79s...
+[2026-07-01 12:49:39,840] WARNING in backend.app.services.circuit_breaker: Provider 'cb_test_c2o_127572a4' failed (attempt 1/3): boom. Retrying in 2.28s...
+[2026-07-01 12:49:42,118] WARNING in backend.app.services.circuit_breaker: Provider 'cb_test_c2o_127572a4' failed (attempt 2/3): boom. Retrying in 4.79s...
+[2026-07-01 12:49:46,907] WARNING in backend.app.services.circuit_breaker: Provider 'cb_test_c2o_127572a4' failed (attempt 1/3): boom. Retrying in 2.31s...
+[2026-07-01 12:49:49,221] WARNING in backend.app.services.circuit_breaker: Provider 'cb_test_c2o_127572a4' failed (attempt 2/3): boom. Retrying in 4.38s...
+------------------------------ Captured log call -------------------------------
+WARNING  backend.app.services.circuit_breaker:circuit_breaker.py:113 Provider 'cb_test_c2o_127572a4' failed (attempt 1/3): boom. Retrying in 2.07s...
+WARNING  backend.app.services.circuit_breaker:circuit_breaker.py:113 Provider 'cb_test_c2o_127572a4' failed (attempt 2/3): boom. Retrying in 4.33s...
+WARNING  backend.app.services.circuit_breaker:circuit_breaker.py:113 Provider 'cb_test_c2o_127572a4' failed (attempt 1/3): boom. Retrying in 2.16s...
+WARNING  backend.app.services.circuit_breaker:circuit_breaker.py:113 Provider 'cb_test_c2o_127572a4' failed (attempt 2/3): boom. Retrying in 4.63s...
+WARNING  backend.app.services.circuit_breaker:circuit_breaker.py:113 Provider 'cb_test_c2o_127572a4' failed (attempt 1/3): boom. Retrying in 2.09s...
+WARNING  backend.app.services.circuit_breaker:circuit_breaker.py:113 Provider 'cb_test_c2o_127572a4' failed (attempt 2/3): boom. Retrying in 3.79s...
+WARNING  backend.app.services.circuit_breaker:circuit_breaker.py:113 Provider 'cb_test_c2o_127572a4' failed (attempt 1/3): boom. Retrying in 2.28s...
+WARNING  backend.app.services.circuit_breaker:circuit_breaker.py:113 Provider 'cb_test_c2o_127572a4' failed (attempt 2/3): boom. Retrying in 4.79s...
+WARNING  backend.app.services.circuit_breaker:circuit_breaker.py:113 Provider 'cb_test_c2o_127572a4' failed (attempt 1/3): boom. Retrying in 2.31s...
+WARNING  backend.app.services.circuit_breaker:circuit_breaker.py:113 Provider 'cb_test_c2o_127572a4' failed (attempt 2/3): boom. Retrying in 4.38s...
+=============================== warnings summary ===============================
+tests/unit/test_extra_coverage.py::test_research_script_task_failure
+  /Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py:73: RuntimeWarning: coroutine 'AsyncMockMixin._execute_mock_call' was never awaited
+    return issubclass(type(obj), NonCallableMock)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/unit/test_extra_coverage.py::test_prewarm_assets
+  /Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/weakref.py:298: RuntimeWarning: coroutine 'AsyncMockMixin._execute_mock_call' was never awaited
+    for key, o in kwargs.items():
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/unit/test_ffmpeg_composer_direct.py::test_run_cmd_success
+  /Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py:2245: RuntimeWarning: coroutine '_prewarm_assets' was never awaited
+    def __init__(self, name, parent):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/unit/test_final_coverage.py::TestCleanupTasksBranches::test_storage_cleanup_task_temp_dir_scan_error
+  /Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py:2245: RuntimeWarning: coroutine '_generate_and_distribute_images' was never awaited
+    def __init__(self, name, parent):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/unit/test_final_coverage.py::TestCleanupTasksBranches::test_purge_expired_artifacts_delete_error
+  /Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/sqlalchemy/event/attr.py:491: RuntimeWarning: coroutine '_purge_expired_artifacts' was never awaited
+    def __call__(self, *args: Any, **kw: Any) -> None:
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/unit/test_final_coverage.py::TestRenderingTasksBranches::test_render_video_composite_task_exception_no_details
+  /Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py:2245: RuntimeWarning: coroutine 'AsyncMockMixin._execute_mock_call' was never awaited
+    def __init__(self, name, parent):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/unit/test_final_coverage.py::TestRenderingTasksBranches::test_render_video_composite_task_exception_with_details
+  /Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/sqlalchemy/orm/loading.py:811: RuntimeWarning: coroutine 'RenderOrchestrator.render_video' was never awaited
+    def _instance_processor(
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/unit/test_phase10_coverage.py::test_render_orchestrator_failure_handling
+  /Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py:2191: RuntimeWarning: coroutine 'RenderOrchestrator.render_video' was never awaited
+    setattr(_type, entry, MagicProxy(entry, self))
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/unit/test_production_hardening.py::TestStorageCleanupWorker::test_cleanup_dry_run_skips_recent_dirs
+tests/unit/test_worker_coverage.py::TestHealthServiceCoverage::test_health_check_database_returns_true
+  /Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py:2245: RuntimeWarning: coroutine '_purge_expired_artifacts' was never awaited
+    def __init__(self, name, parent):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/unit/test_research_orchestrator.py::test_research_orchestrator_failure_recovery
+  /Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/sqlalchemy/engine/result.py:281: RuntimeWarning: coroutine '_purge_expired_artifacts' was never awaited
+    for index, (name, extras) in enumerate(zip(self._keys, extra))
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/unit/test_service_coverage.py::TestAssetTasks::test_generate_job_music_task_exception
+  /Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py:2245: RuntimeWarning: coroutine 'AssetGenerationOrchestrator.generate_scene_visual' was never awaited
+    def __init__(self, name, parent):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/unit/test_service_coverage.py::TestAssetTasks::test_generate_job_music_task_exception
+  /Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py:2245: RuntimeWarning: coroutine 'AssetGenerationOrchestrator.generate_scene_voice' was never awaited
+    def __init__(self, name, parent):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/unit/test_service_coverage.py::TestJobServiceEdges::test_cancel_job_terminal_state_early_return
+  /Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py:2245: RuntimeWarning: coroutine 'AssetGenerationOrchestrator.generate_job_music' was never awaited
+    def __init__(self, name, parent):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================================ tests coverage ================================
+_______________ coverage: platform darwin, python 3.13.1-final-0 _______________
+
+Name                                                    Stmts   Miss  Cover   Missing
+-------------------------------------------------------------------------------------
+backend/app/__init__.py                                     0      0   100%
+backend/app/api/__init__.py                                 7      0   100%
+backend/app/api/auth.py                                    31      1    97%   59
+backend/app/api/dependencies.py                            97     29    70%   40, 48, 60, 73, 91, 95, 99, 103, 107, 111, 115, 124, 130, 136, 174-190, 199-213
+backend/app/api/health.py                                  33     10    70%   28-29, 49-72
+backend/app/api/jobs.py                                    30      2    93%   44-45
+backend/app/api/metrics.py                                 60     46    23%   22-108
+backend/app/api/projects.py                                37      6    84%   67-73, 88, 101
+backend/app/api/storage.py                                 31     14    55%   26-55, 65-76
+backend/app/api/users.py                                   13      2    85%   13, 23
+backend/app/core/__init__.py                                5      0   100%
+backend/app/core/config.py                                 59      0   100%
+backend/app/core/database.py                               13      5    62%   13, 28-32
+backend/app/core/gunicorn_config.py                        10     10     0%   4-16
+backend/app/core/logger.py                                 37     20    46%   12-43, 56
+backend/app/core/metrics.py                                20      0   100%
+backend/app/core/redis.py                                  62     31    50%   30-32, 41-43, 50-52, 56-60, 64, 69-84
+backend/app/core/security.py                               15      4    73%   12-13, 35-36
+backend/app/exceptions/__init__.py                          2      0   100%
+backend/app/exceptions/custom_exceptions.py                53      4    92%   44, 66, 88, 99
+backend/app/main.py                                       125     12    90%   94-95, 105-106, 125, 153-154, 187-188, 245-247
+backend/app/models/__init__.py                              7      0   100%
+backend/app/models/audit_log.py                            16      0   100%
+backend/app/models/base.py                                  2      0   100%
+backend/app/models/job.py                                  86      0   100%
+backend/app/models/project.py                             181      0   100%
+backend/app/models/user.py                                 43      0   100%
+backend/app/models/workspace.py                            45      0   100%
+backend/app/providers/__init__.py                          23      0   100%
+backend/app/providers/anthropic_llm.py                     49     38    22%   15-17, 20-99
+backend/app/providers/asset_source.py                      99     67    32%   43, 50-52, 56-97, 101-148, 151-183
+backend/app/providers/audiocraft_adapter.py                51     37    27%   19-20, 23-85
+backend/app/providers/celery_queue.py                      39     29    26%   11-23, 26-31, 34-46, 49-62
+backend/app/providers/cogvideox_adapter.py                 54     38    30%   23-91
+backend/app/providers/flux_adapter.py                      54     18    67%   29-33, 64-65, 72-77, 93-98
+backend/app/providers/image.py                             20      1    95%   36
+backend/app/providers/llm.py                               20      1    95%   36
+backend/app/providers/local_storage.py                     45      9    80%   26-27, 33, 37-38, 45-46, 52-53
+backend/app/providers/ltx_adapter.py                       54     38    30%   23-91
+backend/app/providers/music.py                             17      1    94%   33
+backend/app/providers/queue.py                             15      4    73%   22, 34, 46, 61
+backend/app/providers/research.py                          19      1    95%   36
+backend/app/providers/s3_storage.py                        63     23    63%   48-57, 71-72, 78-79, 84-85, 91-96, 105-106
+backend/app/providers/speech.py                            22      1    95%   39
+backend/app/providers/storage.py                           18      5    72%   19, 31, 40, 52, 65
+backend/app/providers/subtitle.py                          21      1    95%   38
+backend/app/providers/tavily_research.py                   56     43    23%   16-17, 21-66, 69-103
+backend/app/providers/video.py                             21      1    95%   37
+backend/app/providers/wan_adapter.py                       54     38    30%   23-91
+backend/app/providers/whisper_adapter.py                   61     17    72%   33, 53-73, 94-96
+backend/app/providers/xtts_adapter.py                      54     40    26%   19-20, 23-98
+backend/app/repositories/__init__.py                        9      0   100%
+backend/app/repositories/api_key.py                        12      2    83%   15-16
+backend/app/repositories/audit_log.py                       6      0   100%
+backend/app/repositories/base.py                          110      2    98%   28-29
+backend/app/repositories/generated_file.py                  6      0   100%
+backend/app/repositories/job.py                            12      2    83%   15-16
+backend/app/repositories/project.py                         6      0   100%
+backend/app/repositories/upload.py                          6      0   100%
+backend/app/repositories/user.py                           12      0   100%
+backend/app/schemas/__init__.py                             7      0   100%
+backend/app/schemas/auth.py                                13      0   100%
+backend/app/schemas/download.py                             7      0   100%
+backend/app/schemas/job.py                                 27      0   100%
+backend/app/schemas/project.py                             73      7    90%   9-10, 17-18, 66-68
+backend/app/schemas/upload.py                              12      0   100%
+backend/app/schemas/user.py                                20      0   100%
+backend/app/services/__init__.py                           25      0   100%
+backend/app/services/asset_generation_orchestrator.py     136     54    60%   49, 95-107, 124-126, 167, 187-239, 243-287
+backend/app/services/auth.py                               74      8    89%   117, 121, 125, 136-137, 148, 152, 156
+backend/app/services/batch_image_queue.py                  46      4    91%   14-16, 80
+backend/app/services/capacity.py                           28      3    89%   42-44
+backend/app/services/circuit_breaker.py                   108     13    88%   16-18, 38-39, 44, 55, 73-75, 98, 103, 131
+backend/app/services/configuration.py                       7      0   100%
+backend/app/services/ffmpeg_composer.py                    83      0   100%
+backend/app/services/health.py                             53      8    85%   20-21, 35-37, 51-52, 60, 78
+backend/app/services/image.py                              10      0   100%
+backend/app/services/job.py                                66      8    88%   131, 151-166
+backend/app/services/job_state_machine.py                  79      3    96%   53, 101, 137
+backend/app/services/music.py                              10      0   100%
+backend/app/services/notification.py                        8      0   100%
+backend/app/services/planner.py                           190     21    89%   28, 39, 44, 62-63, 105, 118, 122, 131-132, 191-194, 258, 290-291, 348-349, 395-396
+backend/app/services/project.py                            31      4    87%   84-102
+backend/app/services/prompt.py                             12      0   100%
+backend/app/services/queue_service.py                      11      0   100%
+backend/app/services/render.py                              7      0   100%
+backend/app/services/render_orchestrator.py               119     11    91%   54-59, 74, 85, 113, 123, 171
+backend/app/services/research.py                           10      0   100%
+backend/app/services/research_orchestrator.py             231     46    80%   28, 107-108, 133, 137, 223-235, 238-239, 243-297, 382, 458-459
+backend/app/services/speech.py                             10      0   100%
+backend/app/services/storage.py                            37      2    95%   9-10
+backend/app/services/subtitle.py                           10      0   100%
+backend/app/services/user.py                               25      0   100%
+backend/app/services/validation.py                         25      1    96%   15
+backend/app/services/video.py                              10      0   100%
+backend/app/workers/__init__.py                            11      0   100%
+backend/app/workers/asset_tasks.py                        132      3    98%   74, 94-95
+backend/app/workers/batch_tasks.py                         64      3    95%   20-22
+backend/app/workers/celery_app.py                          13      0   100%
+backend/app/workers/cleanup_tasks.py                       85      1    99%   56
+backend/app/workers/image_tasks.py                          8      2    75%   26-27
+backend/app/workers/notification_tasks.py                   8      2    75%   27-28
+backend/app/workers/orchestrator.py                        11      0   100%
+backend/app/workers/planning_tasks.py                      36      0   100%
+backend/app/workers/rendering_tasks.py                     43      0   100%
+backend/app/workers/research_tasks.py                      76      8    89%   74-81, 100, 116-117, 119-120
+backend/app/workers/speech_tasks.py                         8      2    75%   27-28
+backend/app/workers/subtitle_tasks.py                       8      2    75%   26-27
+backend/app/workers/video_tasks.py                          8      2    75%   27-28
+-------------------------------------------------------------------------------------
+TOTAL                                                    4359    871    80%
+Required test coverage of 80% reached. Total coverage: 80.02%
+=========================== short test summary info ============================
+FAILED tests/unit/test_production_hardening.py::TestCircuitBreakerTransitions::test_closed_to_open_on_repeated_failures
+1 failed, 254 passed, 14 warnings in 84.12s (0:01:24)

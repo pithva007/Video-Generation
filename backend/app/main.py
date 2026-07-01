@@ -1,6 +1,7 @@
 import time
 import logging
 import json
+from collections import defaultdict
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -8,8 +9,10 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from prometheus_fastapi_instrumentator import Instrumentator
 from backend.app.core.config import settings
 from backend.app.core.logger import setup_logging
+from backend.app.core.metrics import http_requests_total
 from backend.app.exceptions.custom_exceptions import BaseAppException
 from backend.app.api.projects import router as projects_router
 from backend.app.api.jobs import router as jobs_router
@@ -30,6 +33,9 @@ app = FastAPI(
     debug=settings.DEBUG,
 )
 
+# ─── Prometheus instrumentation (/metrics — unauthenticated, Prometheus-internal) ───
+Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
+
 # Apply Security & Native Middlewares
 app.add_middleware(
     CORSMiddleware,
@@ -49,38 +55,108 @@ app.add_middleware(
     minimum_size=1000  # Compress payloads exceeding 1KB
 )
 
-# --- Timing, Request ID, and JSON Structured Logging Middleware ---
+# ─── In-memory rate limiting stores ──────────────────────────────────────────
+# Simple sliding-window counters keyed by (key, minute_bucket).
+# For production, replace with Redis INCR/EXPIRE or a proper token-bucket.
+_rate_limit_store: dict = defaultdict(lambda: {"count": 0, "bucket": -1})
+_rate_limit_lock_store: dict = defaultdict(lambda: {"count": 0, "bucket": -1})
+
+
+def _check_rate_limit(key: str, max_requests: int, window_seconds: int = 60) -> bool:
+    """Returns True if request is allowed, False if rate limit exceeded."""
+    now = int(time.time())
+    bucket = now // window_seconds
+    entry = _rate_limit_store[key]
+    if entry["bucket"] != bucket:
+        entry["count"] = 0
+        entry["bucket"] = bucket
+    entry["count"] += 1
+    return entry["count"] <= max_requests
+
+
+# ─── Security Headers + Rate Limiting + Logging Middleware ───────────────────
 @app.middleware("http")
-async def log_and_time_requests(request: Request, call_next):
+async def global_middleware(request: Request, call_next):
     start_time = time.time()
-    
+
     # Resolve or create correlation Request ID
     request_id = request.headers.get("X-Request-ID") or f"req_{str(time.time()).replace('.', '')}"
     request.state.request_id = request_id
-    
+
+    # ── Rate limiting ─────────────────────────────────────────────────────────
+    path = request.url.path
+    method = request.method
+
+    # POST /api/v1/jobs — 10 req/min per workspace
+    if method == "POST" and path == "/api/v1/jobs":
+        workspace_id = request.headers.get("x-workspace-id", "unknown")
+        if not _check_rate_limit(f"jobs:{workspace_id}", max_requests=10, window_seconds=60):
+            logger.warning(f"Rate limit exceeded for workspace {workspace_id} on POST /jobs")
+            return JSONResponse(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                content={"error_code": "RATE_LIMITED", "message": "Too many requests. Retry after 1 minute."},
+                headers={"Retry-After": "60"},
+            )
+
+    # POST /api/v1/auth/login — 5 req/min per IP
+    if method == "POST" and path == "/api/v1/auth/login":
+        client_ip = request.client.host if request.client else "unknown"
+        if not _check_rate_limit(f"login:{client_ip}", max_requests=5, window_seconds=60):
+            logger.warning(f"Rate limit exceeded for IP {client_ip} on POST /auth/login")
+            return JSONResponse(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                content={"error_code": "RATE_LIMITED", "message": "Too many login attempts. Retry after 1 minute."},
+                headers={"Retry-After": "60"},
+            )
+
     # Execute downstream request pipeline
     response = await call_next(request)
-    
+
     latency_ms = round((time.time() - start_time) * 1000, 2)
     response.headers["X-Request-ID"] = request_id
     response.headers["X-Process-Time-Ms"] = str(latency_ms)
 
-    # Compile structured JSON logging fields
+    # ── Security headers ──────────────────────────────────────────────────────
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if settings.ENVIRONMENT == "production":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    response.headers["Content-Security-Policy"] = "default-src 'self'"
+
+    # ── Structured JSON log ───────────────────────────────────────────────────
+    # Extract correlation IDs from headers if forwarded by workers/services
+    job_id = request.headers.get("x-job-id") or getattr(request.state, "job_id", None)
+    workspace_id = request.headers.get("x-workspace-id") or getattr(request.state, "workspace_id", None)
+
     log_payload = {
         "timestamp": time.time(),
         "request_id": request_id,
-        "method": request.method,
-        "path": request.url.path,
+        "job_id": job_id,
+        "workspace_id": str(workspace_id) if workspace_id else None,
+        "method": method,
+        "path": path,
         "status_code": response.status_code,
         "execution_time_ms": latency_ms,
-        "client_ip": request.client.host if request.client else "unknown"
+        "client_ip": request.client.host if request.client else "unknown",
     }
-    
-    # Log requests with structured JSON formatting
     logger.info(json.dumps(log_payload))
+
+    # ── Prometheus HTTP counter ───────────────────────────────────────────────
+    try:
+        http_requests_total.labels(
+            method=method,
+            path=path,
+            status_code=str(response.status_code),
+        ).inc()
+    except Exception:
+        pass  # Never fail a request due to metrics
+
     return response
 
-# --- Register API Routers ---
+
+# ─── Register API Routers ─────────────────────────────────────────────────────
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(projects_router, prefix="/api/v1")
 app.include_router(jobs_router, prefix="/api/v1")
@@ -92,7 +168,33 @@ app.include_router(metrics_router, prefix="/api/v1")
 app.include_router(health_router)
 app.include_router(health_router, prefix="/api/v1")
 
-# --- Custom Exception Handlers (Standardizing JSON responses) ---
+# ─── Background queue-depth poller (updates worker_queue_depth gauge every 30s) ─
+from contextlib import asynccontextmanager
+import asyncio
+
+
+async def _poll_queue_depths():
+    """Background coroutine that updates queue depth gauges every 30 seconds."""
+    from backend.app.core.metrics import worker_queue_depth
+    QUEUES = ["queue.planning", "queue.research", "queue.video", "queue.audio", "queue.rendering", "queue.cleanup"]
+    while True:
+        try:
+            import redis as redis_lib
+            r = redis_lib.from_url(settings.REDIS_URL, decode_responses=True)
+            for q in QUEUES:
+                depth = r.llen(q) or 0
+                worker_queue_depth.labels(queue_name=q).set(depth)
+        except Exception:
+            pass  # Redis may not be available in test environments
+        await asyncio.sleep(30)
+
+
+@app.on_event("startup")
+async def startup_event():
+    asyncio.create_task(_poll_queue_depths())
+
+
+# ─── Custom Exception Handlers (Standardizing JSON responses) ─────────────────
 
 @app.exception_handler(BaseAppException)
 async def app_exception_handler(request: Request, exc: BaseAppException):

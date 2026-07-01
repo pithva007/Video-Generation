@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 # --- 1. Circuit Breaker Tests ---
 @pytest.mark.asyncio
 async def test_circuit_breaker_transitions():
+    from unittest.mock import patch, AsyncMock
     breaker = CircuitBreaker()
     provider = "test_provider"
     
@@ -31,18 +32,21 @@ async def test_circuit_breaker_transitions():
         call_count += 1
         raise ValueError("Network Timeout")
 
-    # Call failing function consecutively to trip circuit
-    for _ in range(5):
-        with pytest.raises(ValueError):
-            await breaker.call(provider, failing_func)
+    # Patch asyncio.sleep to skip real delays during retries
+    with patch("asyncio.sleep", new=AsyncMock(return_value=None)):
+        # Call failing function consecutively to trip circuit
+        for _ in range(5):
+            with pytest.raises(ValueError):
+                await breaker.call(provider, failing_func)
 
     # State must now be open
     assert CircuitBreaker._get_state(provider) == "open"
     assert call_count == 15
 
     # Subsequent call must fail-fast with CircuitOpenError without executing the function
-    with pytest.raises(CircuitOpenError):
-        await breaker.call(provider, failing_func)
+    with patch("asyncio.sleep", new=AsyncMock(return_value=None)):
+        with pytest.raises(CircuitOpenError):
+            await breaker.call(provider, failing_func)
     
     assert call_count == 15  # should not have executed the function again
 

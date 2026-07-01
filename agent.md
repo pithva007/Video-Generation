@@ -264,3 +264,48 @@ To achieve hardware isolation and prevent CPU/GPU bottlenecks, tasks are routed 
 * **Circuit Breakers**: Activates failure throttling (3 error limit, 30s cool-down, exponential backoff + jitter) on Tavily, Pexels, and Anthropic APIs to shield downstream workers from system cascades.
 * **Storage Reclaim**: Runs daily at midnight via Celery Beat, purging files for expired artifacts and cleaning orphaned temp render directories older than 24 hours.
 
+---
+
+## Phase 10 — Production Environment Isolation
+
+The following environment variables are **enforced** per environment. Never share values across environments.
+
+### Production Requirements
+
+| Variable | Required Value | Reason |
+|----------|---------------|--------|
+| `DEBUG` | `false` | Disables FastAPI debug mode and suppresses stack traces in error responses |
+| `ENVIRONMENT` | `production` | Gates HSTS headers, debug detail exposure, and cost logging |
+| `STORAGE_SECURE` | `true` | Enforces HTTPS for all MinIO/S3 presigned URL generation |
+| `LOG_FORMAT` | `json` | Enables structured JSON logs required by Promtail → Loki pipeline |
+| `DATABASE_URL` | Unique per env | dev / staging / prod **never** share a database |
+
+### Environment Separation Policy
+- **Development**: `sqlite:///:memory:` (tests), local PostgreSQL, MinIO with `STORAGE_SECURE=false`
+- **Staging**: Dedicated staging PostgreSQL instance, real S3 bucket (staging prefix), `DEBUG=false`
+- **Production**: Managed PostgreSQL (RDS/CloudSQL), S3 with bucket policies, all secrets from Kubernetes Secret objects
+
+### Security Headers (enforced by middleware in `main.py`)
+Every HTTP response includes:
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `X-XSS-Protection: 1; mode=block`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Strict-Transport-Security: max-age=31536000; includeSubDomains` *(production only)*
+- `Content-Security-Policy: default-src 'self'`
+
+### Rate Limiting
+- `POST /api/v1/jobs`: 10 requests/minute per workspace (workspace-ID scoped)
+- `POST /api/v1/auth/login`: 5 requests/minute per IP address
+- Returns HTTP 429 with `Retry-After: 60` header when exceeded
+
+### Prometheus Metrics (`/metrics`)
+Exposes 8 custom metrics (unauthenticated — internal Prometheus scrape only):
+- `video_jobs_total{status}` — job lifecycle counter
+- `video_jobs_duration_seconds{stage}` — stage duration histogram
+- `video_generation_cost_total{stage}` — cost counter in USD
+- `cache_hits_total{cache_type}` — research / fuzzy / plan cache hits
+- `circuit_breaker_state{provider}` — 0=closed, 1=open, 2=half-open
+- `worker_queue_depth{queue_name}` — pending Celery task depth per queue
+- `active_jobs_gauge` — current in-flight job count
+- `http_requests_total{method,path,status_code}` — HTTP request counter

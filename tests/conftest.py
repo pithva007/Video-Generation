@@ -160,3 +160,168 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
         yield c
         
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(scope="session")
+def mock_all_adapters() -> Generator[dict, None, None]:
+    """Session-scoped fixture that patches all 6 AI adapters at once to isolate tests."""
+    with patch("backend.app.providers.flux_adapter.FLUXAdapter.generate_image") as m_flux, \
+         patch("backend.app.providers.wan_adapter.WanAdapter.generate_video") as m_wan, \
+         patch("backend.app.providers.ltx_adapter.LTXAdapter.generate_video") as m_ltx, \
+         patch("backend.app.providers.cogvideox_adapter.CogVideoXAdapter.generate_video") as m_cog, \
+         patch("backend.app.providers.xtts_adapter.XTTSAdapter.generate_speech") as m_xtts, \
+         patch("backend.app.providers.audiocraft_adapter.AudioCraftAdapter.generate_music") as m_music:
+         
+         yield {
+             "flux": m_flux,
+             "wan": m_wan,
+             "ltx": m_ltx,
+             "cogvideox": m_cog,
+             "xtts": m_xtts,
+             "audiocraft": m_music
+         }
+
+
+@pytest.fixture
+def full_pipeline_job(db_session: Session) -> Generator[callable, None, None]:
+    """Factory that creates a job with all Phase 3-6 database rows pre-populated, ready to hand to RenderOrchestrator."""
+    from decimal import Decimal
+    from backend.app.models.job import JobStatus, JobStatusHistory
+    from backend.app.models.project import SceneType, GeneratedAsset, AssetType, AssetStatus
+    
+    def _create():
+        project_id = UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfa")
+        job_id = UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfb")
+        user_id = UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfa")
+        workspace_id = UUID("028f9d0c-a33f-7e04-8b65-68a529e71dfb")
+
+        project = db_session.get(Project, project_id)
+        if not project:
+            project = Project(
+                id=project_id,
+                user_id=user_id,
+                workspace_id=workspace_id,
+                title="Full pipeline project",
+                script="Scene one narration. Scene two narration.",
+                duration=10.0,
+                aspect_ratio="9:16",
+                style="cinematic"
+            )
+            db_session.add(project)
+
+        job = db_session.get(Job, job_id)
+        if not job:
+            job = Job(
+                id=job_id,
+                project_id=project_id,
+                workspace_id=workspace_id,
+                status=JobStatus.GENERATING_ASSETS
+            )
+            db_session.add(job)
+
+        db_session.commit()
+
+        # Clean history
+        db_session.query(JobStatusHistory).filter_by(job_id=job.id).delete()
+
+        hist = JobStatusHistory(
+            job_id=job.id,
+            from_status=JobStatus.CREATED,
+            to_status=JobStatus.GENERATING_ASSETS,
+            reason="Seeding full pipeline"
+        )
+        db_session.add(hist)
+
+        # Clean scenes and assets
+        db_session.query(GeneratedAsset).filter_by(job_id=job_id).delete()
+        db_session.query(ScenePrompt).filter(ScenePrompt.scene_id.in_(
+            db_session.query(Scene.id).filter_by(job_id=job_id)
+        )).delete()
+        db_session.query(Scene).filter_by(job_id=job_id).delete()
+
+        scene1 = Scene(
+            id=UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfc"),
+            project_id=project_id,
+            job_id=job_id,
+            scene_index=0,
+            scene_type=SceneType.HOOK,
+            narration_text="Scene one narration.",
+            visual_description="Cinematic shot 1",
+            duration_seconds=5.0
+        )
+        scene2 = Scene(
+            id=UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfd"),
+            project_id=project_id,
+            job_id=job_id,
+            scene_index=1,
+            scene_type=SceneType.BODY,
+            narration_text="Scene two narration.",
+            visual_description="Cinematic shot 2",
+            duration_seconds=5.0
+        )
+        db_session.add_all([scene1, scene2])
+        db_session.commit()
+
+        sp1 = ScenePrompt(
+            id=UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfe"),
+            scene_id=scene1.id,
+            visual_prompt="Beautiful cinematic visual prompt 1",
+            duration_seconds=5.0
+        )
+        sp2 = ScenePrompt(
+            id=UUID("018f9d0c-a33f-7e04-8b65-68a529e71dff"),
+            scene_id=scene2.id,
+            visual_prompt="Beautiful cinematic visual prompt 2",
+            duration_seconds=5.0
+        )
+        db_session.add_all([sp1, sp2])
+        db_session.commit()
+
+        v1 = GeneratedAsset(
+            job_id=job_id,
+            scene_id=scene1.id,
+            asset_type=AssetType.VIDEO_CLIP,
+            generator_name="cogvideox",
+            storage_path=f"test/{job_id}/generating_assets/video/scene_0.mp4",
+            generation_cost=Decimal("0.05"),
+            status=AssetStatus.GENERATED
+        )
+        v2 = GeneratedAsset(
+            job_id=job_id,
+            scene_id=scene2.id,
+            asset_type=AssetType.VIDEO_CLIP,
+            generator_name="ltx",
+            storage_path=f"test/{job_id}/generating_assets/video/scene_1.mp4",
+            generation_cost=Decimal("0.05"),
+            status=AssetStatus.GENERATED
+        )
+        a1 = GeneratedAsset(
+            job_id=job_id,
+            scene_id=scene1.id,
+            asset_type=AssetType.VOICEOVER,
+            generator_name="xtts",
+            storage_path=f"test/{job_id}/generating_assets/voice/scene_0.wav",
+            generation_cost=Decimal("0.01"),
+            status=AssetStatus.GENERATED
+        )
+        a2 = GeneratedAsset(
+            job_id=job_id,
+            scene_id=scene2.id,
+            asset_type=AssetType.VOICEOVER,
+            generator_name="xtts",
+            storage_path=f"test/{job_id}/generating_assets/voice/scene_1.wav",
+            generation_cost=Decimal("0.01"),
+            status=AssetStatus.GENERATED
+        )
+        music = GeneratedAsset(
+            job_id=job_id,
+            asset_type=AssetType.MUSIC,
+            generator_name="audiocraft",
+            storage_path=f"test/{job_id}/generating_assets/music/bgm.wav",
+            generation_cost=Decimal("0.02"),
+            status=AssetStatus.GENERATED
+        )
+        db_session.add_all([v1, v2, a1, a2, music])
+        db_session.commit()
+        return job
+    yield _create

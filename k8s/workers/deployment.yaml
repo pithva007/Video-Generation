@@ -1,0 +1,256 @@
+# =============================================================================
+# Worker Deployments — one Deployment per queue type
+# Each queue type has its own concurrency/resource profile.
+# GPU resource requests are commented out — uncomment when nvidia device plugin
+# is installed in the cluster.
+# =============================================================================
+
+# ─── Image Generation Worker ──────────────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-image-gen
+  namespace: video-platform
+  labels:
+    app: worker
+    queue: image-gen
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker
+      queue: image-gen
+  template:
+    metadata:
+      labels:
+        app: worker
+        queue: image-gen
+    spec:
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: worker
+          image: ghcr.io/your-org/video-platform-backend:latest
+          imagePullPolicy: Always
+          command:
+            - celery
+            - -A
+            - backend.app.workers.celery_app
+            - worker
+            - --loglevel=info
+            - -Q
+            - queue.image_gen
+            - --concurrency=2
+          envFrom:
+            - configMapRef:
+                name: video-platform-config
+            - secretRef:
+                name: video-platform-secrets
+          # Image-gen workers are GPU-heavy:
+          # requests: 1 CPU, 4Gi RAM; limits: 4 CPU, 8Gi RAM
+          resources:
+            requests:
+              cpu: "1"
+              memory: "4Gi"
+            limits:
+              cpu: "4"
+              memory: "8Gi"
+            # Uncomment when nvidia device plugin is installed:
+            # nvidia.com/gpu: "1"
+
+---
+# ─── Video Generation Worker ──────────────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-video-gen
+  namespace: video-platform
+  labels:
+    app: worker
+    queue: video-gen
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker
+      queue: video-gen
+  template:
+    metadata:
+      labels:
+        app: worker
+        queue: video-gen
+    spec:
+      terminationGracePeriodSeconds: 300
+      containers:
+        - name: worker
+          image: ghcr.io/your-org/video-platform-backend:latest
+          imagePullPolicy: Always
+          command:
+            - celery
+            - -A
+            - backend.app.workers.celery_app
+            - worker
+            - --loglevel=info
+            - -Q
+            - queue.video_gen
+            - --concurrency=1
+          envFrom:
+            - configMapRef:
+                name: video-platform-config
+            - secretRef:
+                name: video-platform-secrets
+          resources:
+            requests:
+              cpu: "2"
+              memory: "4Gi"
+            limits:
+              cpu: "4"
+              memory: "8Gi"
+
+---
+# ─── Render Worker (FFmpeg composition) ──────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-render
+  namespace: video-platform
+  labels:
+    app: worker
+    queue: rendering
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: worker
+      queue: rendering
+  template:
+    metadata:
+      labels:
+        app: worker
+        queue: rendering
+    spec:
+      terminationGracePeriodSeconds: 300
+      containers:
+        - name: worker
+          image: ghcr.io/your-org/video-platform-backend:latest
+          imagePullPolicy: Always
+          command:
+            - celery
+            - -A
+            - backend.app.workers.celery_app
+            - worker
+            - --loglevel=info
+            - -Q
+            - queue.rendering
+            - --concurrency=2
+          envFrom:
+            - configMapRef:
+                name: video-platform-config
+            - secretRef:
+                name: video-platform-secrets
+          # Render workers are CPU-intensive (FFmpeg):
+          # requests: 2 CPU, 2Gi; limits: 4 CPU, 4Gi
+          resources:
+            requests:
+              cpu: "2"
+              memory: "2Gi"
+            limits:
+              cpu: "4"
+              memory: "4Gi"
+
+---
+# ─── Planning + Research Worker ───────────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-planning
+  namespace: video-platform
+  labels:
+    app: worker
+    queue: planning-research
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: worker
+      queue: planning-research
+  template:
+    metadata:
+      labels:
+        app: worker
+        queue: planning-research
+    spec:
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: worker
+          image: ghcr.io/your-org/video-platform-backend:latest
+          imagePullPolicy: Always
+          command:
+            - celery
+            - -A
+            - backend.app.workers.celery_app
+            - worker
+            - --loglevel=info
+            - -Q
+            - queue.planning,queue.research
+            - --concurrency=4
+          envFrom:
+            - configMapRef:
+                name: video-platform-config
+            - secretRef:
+                name: video-platform-secrets
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "2"
+              memory: "2Gi"
+
+---
+# ─── Audio + Cleanup Worker ───────────────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-audio-cleanup
+  namespace: video-platform
+  labels:
+    app: worker
+    queue: audio-cleanup
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker
+      queue: audio-cleanup
+  template:
+    metadata:
+      labels:
+        app: worker
+        queue: audio-cleanup
+    spec:
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: worker
+          image: ghcr.io/your-org/video-platform-backend:latest
+          imagePullPolicy: Always
+          command:
+            - celery
+            - -A
+            - backend.app.workers.celery_app
+            - worker
+            - --loglevel=info
+            - -Q
+            - queue.audio,queue.cleanup
+            - --concurrency=2
+          envFrom:
+            - configMapRef:
+                name: video-platform-config
+            - secretRef:
+                name: video-platform-secrets
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "2"
+              memory: "2Gi"

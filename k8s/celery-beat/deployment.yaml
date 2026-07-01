@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: celery-beat
+  namespace: video-platform
+  labels:
+    app: celery-beat
+    component: scheduler
+spec:
+  # CRITICAL: Always exactly 1 replica — multiple beat instances cause duplicate scheduled tasks
+  replicas: 1
+  selector:
+    matchLabels:
+      app: celery-beat
+  strategy:
+    type: Recreate  # Recreate (not RollingUpdate) to ensure only one instance at a time
+  template:
+    metadata:
+      labels:
+        app: celery-beat
+        component: scheduler
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: celery-beat
+          image: ghcr.io/your-org/video-platform-backend:latest
+          imagePullPolicy: Always
+          command:
+            - celery
+            - -A
+            - backend.app.workers.celery_app
+            - beat
+            - --loglevel=info
+            - --scheduler
+            - celery.beat:PersistentScheduler
+          envFrom:
+            - configMapRef:
+                name: video-platform-config
+            - secretRef:
+                name: video-platform-secrets
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"

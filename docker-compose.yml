@@ -96,7 +96,7 @@ services:
       - UPLOAD_DIRECTORY=/workspace/storage/uploads
       - MODEL_CACHE_DIR=/workspace/storage/model_checkpoints
       - LOG_LEVEL=DEBUG
-      - LOG_FORMAT=console
+      - LOG_FORMAT=json
     volumes:
       - ./backend:/workspace/backend
       - ./prompts:/workspace/prompts
@@ -110,6 +110,9 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
+    labels:
+      logging: "promtail"
+      logging_jobname: "backend"
 
   # --- Celery Worker ---
   worker:
@@ -136,7 +139,7 @@ services:
       - UPLOAD_DIRECTORY=/workspace/storage/uploads
       - MODEL_CACHE_DIR=/workspace/storage/model_checkpoints
       - LOG_LEVEL=DEBUG
-      - LOG_FORMAT=console
+      - LOG_FORMAT=json
     volumes:
       - ./backend:/workspace/backend
       - ./prompts:/workspace/prompts
@@ -150,6 +153,9 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
+    labels:
+      logging: "promtail"
+      logging_jobname: "worker"
 
   # --- Next.js Frontend Dashboard ---
   frontend:
@@ -168,6 +174,73 @@ services:
       - /app/node_modules
     depends_on:
       - backend
+    labels:
+      logging: "promtail"
+      logging_jobname: "frontend"
+
+  # ─── Observability Stack ──────────────────────────────────────────────────
+
+  # --- Prometheus (scrapes /metrics from backend) ---
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    container_name: vg_prometheus
+    restart: always
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=15d"
+      - "--web.enable-lifecycle"
+    depends_on:
+      - backend
+
+  # --- Grafana (dashboards — port 3001 to avoid clash with frontend on 3000) ---
+  grafana:
+    image: grafana/grafana:10.4.0
+    container_name: vg_grafana
+    restart: always
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/video_platform.json
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+      - loki
+
+  # --- Loki (log aggregation) ---
+  loki:
+    image: grafana/loki:2.9.5
+    container_name: vg_loki
+    restart: always
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./docker/loki/loki-config.yaml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+
+  # --- Promtail (ships container stdout to Loki) ---
+  promtail:
+    image: grafana/promtail:2.9.5
+    container_name: vg_promtail
+    restart: always
+    volumes:
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./docker/promtail/promtail-config.yaml:/etc/promtail/config.yaml:ro
+    command: -config.file=/etc/promtail/config.yaml
+    depends_on:
+      - loki
 
 volumes:
   postgres_data:
@@ -175,4 +248,10 @@ volumes:
   redis_data:
     driver: local
   minio_data:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+  loki_data:
     driver: local

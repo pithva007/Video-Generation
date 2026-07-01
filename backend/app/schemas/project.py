@@ -3,12 +3,37 @@ from typing import Optional
 from uuid import UUID
 from pydantic import BaseModel, Field, field_validator
 
+try:
+    import bleach  # type: ignore[import-untyped]
+    _BLEACH_AVAILABLE = True
+except ImportError:
+    _BLEACH_AVAILABLE = False
+
+
+def _strip_html(value: str) -> str:
+    """Remove all HTML tags from a string using bleach, falling back to a basic strip."""
+    if _BLEACH_AVAILABLE:
+        return bleach.clean(value, tags=[], strip=True)
+    import re
+    return re.sub(r"<[^>]+>", "", value)
+
+
 class ProjectCreate(BaseModel):
     title: str = Field(..., max_length=100, description="Title of the short video project")
     script: str = Field(..., max_length=5000, description="Video narration script transcript")
     duration: float = Field(..., ge=5.0, le=180.0, description="Target duration in seconds")
     aspect_ratio: str = Field("9:16", description="Display layout: '9:16', '16:9', or '1:1'")
     style: str = Field("cinematic", description="Visual aesthetics style target")
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def sanitize_title(cls, val: str) -> str:
+        return _strip_html(val)
+
+    @field_validator("script", mode="before")
+    @classmethod
+    def sanitize_script(cls, val: str) -> str:
+        return _strip_html(val)
 
     @field_validator("aspect_ratio")
     @classmethod
@@ -24,6 +49,16 @@ class ProjectUpdate(BaseModel):
     duration: Optional[float] = Field(None, ge=5.0, le=180.0)
     aspect_ratio: Optional[str] = Field(None)
     style: Optional[str] = Field(None)
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def sanitize_title(cls, val: Optional[str]) -> Optional[str]:
+        return _strip_html(val) if val is not None else val
+
+    @field_validator("script", mode="before")
+    @classmethod
+    def sanitize_script(cls, val: Optional[str]) -> Optional[str]:
+        return _strip_html(val) if val is not None else val
 
     @field_validator("aspect_ratio")
     @classmethod

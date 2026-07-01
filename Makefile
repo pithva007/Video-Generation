@@ -2,7 +2,7 @@
 # DEVELOPER WORKFLOW MAKEFILE - PHASE 2
 # ==============================================================================
 
-.PHONY: help setup dev test lint format migrate worker clean docker seed
+.PHONY: help setup dev test lint format audit migrate worker clean docker seed
 
 # Help command showing list of targets
 help:
@@ -12,6 +12,7 @@ help:
 	@echo "  test          - Execute backend and worker unit/integration test suites"
 	@echo "  lint          - Run static type checks and code style compliance reports"
 	@echo "  format        - Automatically correct lint warnings and run Black styling"
+	@echo "  audit         - Run pip-audit (Python CVEs) and npm audit (frontend)"
 	@echo "  migrate       - Apply pending Alembic database schema migrations"
 	@echo "  worker        - Start local Celery worker process"
 	@echo "  clean         - Clean all temporary files, logs, and python run caches"
@@ -35,6 +36,12 @@ test:
 lint:
 	ruff check backend/
 	mypy backend/
+
+audit:
+	@echo "Running Python dependency security audit..."
+	pip-audit --requirement requirements.txt
+	@echo "Running frontend npm audit..."
+	cd frontend && npm audit --audit-level=high
 
 format:
 	black backend/

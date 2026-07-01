@@ -10,7 +10,8 @@ from backend.app.core.database import SessionLocal
 from backend.app.models.project import CostLedger, CostStage, GeneratedAsset, AssetType, AssetStatus
 from backend.app.workers.celery_app import celery_app, run_async_in_thread
 from backend.app.api.dependencies import get_storage_provider
-from backend.app.providers.flux_image import FLUXAdapter, ImageGenerationRequest
+from backend.app.providers.flux_adapter import FLUXAdapter
+from backend.app.providers.image import ImageGenerationRequest
 
 logger = logging.getLogger(__name__)
 
