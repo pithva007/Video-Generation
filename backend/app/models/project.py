@@ -125,6 +125,37 @@ class Scene(Base):
     job = relationship("Job", back_populates="scenes")
     research_artifacts = relationship("ResearchArtifact", back_populates="scene", cascade="all, delete-orphan")
     generated_assets = relationship("GeneratedAsset", back_populates="scene", cascade="all, delete-orphan")
+    scene_prompt = relationship("ScenePrompt", uselist=False, back_populates="scene", cascade="all, delete-orphan")
+
+
+from sqlalchemy import Table
+
+scene_prompt_artifacts = Table(
+    "scene_prompt_artifacts",
+    Base.metadata,
+    Column("scene_prompt_id", UUID(as_uuid=True), ForeignKey("scene_prompts.id", ondelete="CASCADE"), primary_key=True),
+    Column("research_artifact_id", UUID(as_uuid=True), ForeignKey("research_artifacts.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+class ScenePrompt(Base):
+    __tablename__ = "scene_prompts"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    scene_id = Column(UUID(as_uuid=True), ForeignKey("scenes.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    visual_prompt = Column(Text, nullable=False)
+    camera_notes = Column(Text, nullable=True)
+    style_notes = Column(Text, nullable=True)
+    duration_seconds = Column(Float, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+    # Relationships
+    scene = relationship("Scene", back_populates="scene_prompt")
+    research_artifacts = relationship(
+        "ResearchArtifact",
+        secondary=scene_prompt_artifacts,
+        backref="scene_prompts"
+    )
 
 
 class ResearchArtifact(Base):

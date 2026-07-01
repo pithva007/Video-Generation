@@ -1,40 +1,281 @@
+import re
+import json
+import logging
+import asyncio
+from decimal import Decimal
+from typing import List, Tuple, Dict, Any, Optional, Set
 from sqlalchemy.orm import Session
-from backend.app.providers.llm import LLMProvider
-from backend.app.services.prompt import PromptService
+from backend.app.core.config import settings
+from backend.app.exceptions.custom_exceptions import ExternalServiceError, NotFoundError, ValidationError
+from backend.app.models.job import Job, JobStatus
+from backend.app.models.project import Project, Scene, ScenePrompt, ResearchArtifact, CostLedger, CostStage, SceneType, SceneStatus
+from backend.app.providers import LLMProvider, LLMCompletionRequest
+from backend.app.services.job_state_machine import JobStateMachine
+from backend.app.repositories.job import job_repository
+from backend.app.repositories.project import project_repository
+
+logger = logging.getLogger(__name__)
+
+def get_prompt_templates(filename: str, section: str) -> Tuple[str, str]:
+    """Loads prompt templates from prompts/ filename."""
+    import os
+    path = os.path.abspath(os.path.join(os.path.dirname(__file__), f"../../../prompts/{filename}"))
+    if not os.path.exists(path):
+        path = f"/Users/khushpithva/Documents/Projects/Video-Generation/prompts/{filename}"
+        
+    with open(path, "r") as f:
+        content = f.read()
+    
+    parts = content.split("## ")
+    for part in parts:
+        if part.strip().startswith(section):
+            sys_part = part.split("### System")[-1].split("### User")[0].strip()
+            user_part = ""
+            if "### User" in part:
+                user_part = part.split("### User")[-1].split("---")[0].strip()
+            else:
+                sys_part = part.split("### System")[-1].strip()
+            return sys_part, user_part
+            
+    raise ValueError(f"Prompt section {section} not found in prompts/{filename}")
+
 
 class PlannerService:
-    """Service responsible for orchestrating the breakdown of scripts into structured scenes.
+    """Service orchestrating scene planning, visual prompt engineering, and grounding validation."""
 
-    Responsibilities:
-        - Load raw scripts and titles.
-        - Merge with background search research context.
-        - Load compile prompt structures from prompt files.
-        - Send visual, voice, and pacing directives to downstream LLMs.
-        - Parse structured scene schemas.
-    """
-
-    def __init__(self, db: Session, llm: LLMProvider, prompt_service: PromptService):
-        """Initializes the PlannerService with its required database and provider dependencies.
-
-        Args:
-            db: SQLAlchemy relational database session.
-            llm: Injected abstract LLM adapter.
-            prompt_service: Service governing prompt files compilation.
-        """
+    def __init__(self, db: Session, llm: LLMProvider):
         self.db = db
         self.llm = llm
-        self.prompt_service = prompt_service
+        self.state_machine = JobStateMachine(db)
 
-    async def generate_scene_plan(self, project_id: str, script: str, research_context: str) -> list:
-        """Parses script into scenes by invoking the LLM provider.
+    def _log_cost(self, job_id: Any, stage: CostStage, estimated_cost: float, unit: str) -> None:
+        """Logs execution cost to the CostLedger."""
+        from uuid import UUID
+        clean_job_id = job_id
+        if isinstance(job_id, str):
+            try:
+                clean_job_id = UUID(job_id)
+            except ValueError:
+                pass
 
-        Args:
-            project_id: Reference ID of active project.
-            script: Raw transcript text payload.
-            research_context: Aggregated research data payload.
+        ledger = CostLedger(
+            job_id=clean_job_id,
+            stage=stage,
+            estimated_cost=Decimal(str(round(estimated_cost, 4))),
+            actual_cost=Decimal(str(round(estimated_cost, 4))),
+            unit=unit
+        )
+        self.db.add(ledger)
+        self.db.commit()
 
-        Returns:
-            A list of constructed scene dictionary objects.
-        """
-        # Architectural Placeholder: To be implemented in Phase 3
-        return []
+    def _calc_llm_cost(self, prompt_tokens: int, completion_tokens: int) -> float:
+        """Calculates token costs based on configuration."""
+        prompt_cost = (prompt_tokens / 1000.0) * settings.LLM_PROMPT_TOKEN_RATE
+        completion_cost = (completion_tokens / 1000.0) * settings.LLM_COMPLETION_TOKEN_RATE
+        return prompt_cost + completion_cost
+
+    def _validate_factual_grounding(
+        self, 
+        scene_data: Dict[str, Any], 
+        linked_artifact_ids: List[str], 
+        available_artifact_ids: Set[str]
+    ) -> None:
+        """Validates that any factual assertions cite actual, existing research artifact IDs."""
+        narration = scene_data.get("narration_text", "")
+        visual = scene_data.get("visual_description", "")
+        combined_text = f"{narration} {visual}"
+        
+        # Check if the scene appears to make factual or numerical/statistical assertions
+        # (e.g., matching years, percents, or multiple numbers/digits)
+        contains_stats = bool(re.search(r'\b\d+\b|%', combined_text))
+        
+        # If there are available research artifacts and stats are mentioned but no artifact is linked
+        if contains_stats and len(available_artifact_ids) > 0 and not linked_artifact_ids:
+            raise ValidationError(
+                f"Validation failed: Scene contains factual or statistical assertions but does not link any research grounding artifacts."
+            )
+            
+        # Check if linked IDs are a subset of available IDs (prevent hallucinating artifact IDs)
+        for linked_id in linked_artifact_ids:
+            if linked_id not in available_artifact_ids:
+                raise ValidationError(
+                    f"Validation failed: Scene links non-existent or hallucinated ResearchArtifact ID '{linked_id}'."
+                )
+
+    async def plan_and_persist_scenes(self, job_id: str) -> List[Scene]:
+        """Ties together scene breakdown generation, scene prompt creation, validation, and db persist."""
+        job = job_repository.get(self.db, job_id)
+        if not job:
+            raise NotFoundError("Job not found.")
+
+        project = project_repository.get(self.db, job.project_id)
+        if not project:
+            raise NotFoundError("Project not found.")
+
+        # Transition state to planning
+        self.state_machine.transition_to(
+            job_id=job_id,
+            to_status=JobStatus.PLANNING,
+            reason="Planner Service initiated."
+        )
+
+        try:
+            # Load research artifacts from DB
+            artifacts = self.db.query(ResearchArtifact).filter_by(job_id=job.id).all()
+            available_artifact_ids = {str(a.id) for a in artifacts}
+            
+            # Format artifacts for LLM prompt context
+            art_text_list = []
+            for a in artifacts:
+                art_text_list.append(f"- ID: {a.id} | Type: {a.artifact_type.value} | Source: {a.source_url or 'scraped content'}")
+            research_artifacts_str = "\n".join(art_text_list) if art_text_list else "None available."
+
+            # 1. Generate Scene Breakdown (with retries on JSON/Validation error)
+            sys_tmpl, user_tmpl = get_prompt_templates("planner_prompt.md", "PLANNER_SYSTEM_PROMPT")
+            
+            scenes_list = []
+            max_retries = 3
+            last_err = None
+            
+            for attempt in range(max_retries):
+                try:
+                    res = await self.llm.complete(LLMCompletionRequest(
+                        system_prompt=sys_tmpl,
+                        user_prompt=user_tmpl.format(
+                            title=project.title,
+                            script=project.script,
+                            target_duration=project.duration,
+                            aspect_ratio=project.aspect_ratio,
+                            style=project.style,
+                            research_artifacts=research_artifacts_str
+                        )
+                    ))
+                    
+                    # Log tokens cost
+                    self._log_cost(
+                        job_id=str(job.id),
+                        stage=CostStage.PLANNING,
+                        estimated_cost=self._calc_llm_cost(res.prompt_tokens, res.completion_tokens),
+                        unit="tokens"
+                    )
+                    
+                    data = json.loads(res.content)
+                    scenes_list = data.get("scenes", [])
+                    if not scenes_list:
+                        raise ValidationError("LLM returned empty planned scenes list.")
+                        
+                    # Validate total duration within tolerance (e.g. ± 2.0 seconds)
+                    total_dur = sum(float(s.get("duration_seconds", 0.0)) for s in scenes_list)
+                    tolerance = 2.0
+                    if abs(total_dur - project.duration) > tolerance:
+                        raise ValidationError(
+                            f"Total planned duration {total_dur}s exceeds target {project.duration}s by more than tolerance {tolerance}s."
+                        )
+                    break
+                except Exception as e:
+                    last_err = e
+                    logger.warning(f"Planner LLM attempt {attempt+1} failed: {e}. Retrying...")
+                    await asyncio.sleep(1.0 * attempt)
+            else:
+                # Retries exhausted
+                raise ValidationError(f"Failed to generate valid scene plan after {max_retries} attempts. Last error: {last_err}")
+
+            # If research was empty or keywords list had elements missing from the research, log planning gaps
+            if not artifacts:
+                logger.info("planning_gap: No grounding research artifacts available to guide this scene plan.")
+
+            created_scenes = []
+            sys_s, user_s = get_prompt_templates("scene_prompt.md", "SCENE_PROMPT_SYSTEM_PROMPT")
+
+            # 2. Refine Visual prompts per scene
+            for s_data in scenes_list:
+                s_index = s_data.get("scene_index", 0)
+                s_type_str = s_data.get("scene_type", "body").lower()
+                s_type = SceneType.BODY
+                if s_type_str == "hook":
+                    s_type = SceneType.HOOK
+                elif s_type_str == "cta":
+                    s_type = SceneType.CTA
+
+                # Call LLM to engineer detailed visual prompt and resolve grounding citations
+                prompt_res = await self.llm.complete(LLMCompletionRequest(
+                    system_prompt=sys_s,
+                    user_prompt=user_s.format(
+                        raw_description=s_data.get("visual_description", ""),
+                        style=project.style,
+                        aspect_ratio=project.aspect_ratio,
+                        narration_text=s_data.get("narration_text", ""),
+                        research_artifacts=research_artifacts_str
+                    )
+                ))
+                
+                self._log_cost(
+                    job_id=str(job.id),
+                    stage=CostStage.PLANNING,
+                    estimated_cost=self._calc_llm_cost(prompt_res.prompt_tokens, prompt_res.completion_tokens),
+                    unit="tokens"
+                )
+
+                prompt_data = json.loads(prompt_res.content)
+                linked_ids = prompt_data.get("linked_artifact_ids", [])
+                
+                # Perform factual grounding checks
+                self._validate_factual_grounding(s_data, linked_ids, available_artifact_ids)
+
+                # Persist Scene Row
+                scene = Scene(
+                    project_id=project.id,
+                    job_id=job.id,
+                    scene_index=s_index,
+                    scene_type=s_type,
+                    script_excerpt=s_data.get("script_excerpt", ""),
+                    narration_text=s_data.get("narration_text", ""),
+                    visual_description=s_data.get("visual_description", ""),
+                    subtitle_overlay=s_data.get("subtitle_overlay", ""),
+                    status=SceneStatus.PLANNED,
+                    duration_seconds=float(s_data.get("duration_seconds", 0.0))
+                )
+                self.db.add(scene)
+                self.db.flush()  # Generate scene.id
+
+                # Persist ScenePrompt Row
+                scene_prompt = ScenePrompt(
+                    scene_id=scene.id,
+                    visual_prompt=prompt_data.get("visual_prompt", s_data.get("visual_description", "")),
+                    camera_notes=prompt_data.get("camera_notes", ""),
+                    style_notes=prompt_data.get("style_notes", ""),
+                    duration_seconds=scene.duration_seconds
+                )
+                
+                # Map linked research artifacts secondary relationships
+                from uuid import UUID
+                for linked_id in linked_ids:
+                    try:
+                        clean_linked_id = UUID(str(linked_id))
+                    except ValueError:
+                        continue
+                    art_obj = self.db.query(ResearchArtifact).filter_by(id=clean_linked_id).first()
+                    if art_obj:
+                        scene_prompt.research_artifacts.append(art_obj)
+
+                self.db.add(scene_prompt)
+                created_scenes.append(scene)
+
+            self.db.commit()
+
+            # Transition state to planning_complete
+            self.state_machine.transition_to(
+                job_id=job_id,
+                to_status=JobStatus.PLANNING_COMPLETE,
+                reason="Script breakdown and visual prompt validation complete."
+            )
+            return created_scenes
+
+        except Exception as e:
+            logger.exception(f"Unhandled failure in PlannerService for job {job_id}: {e}")
+            self.state_machine.transition_to(
+                job_id=job_id,
+                to_status=JobStatus.FAILED,
+                reason=f"PlanningFailure: {str(e)}"
+            )
+            raise e

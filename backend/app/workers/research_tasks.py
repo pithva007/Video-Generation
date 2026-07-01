@@ -3,11 +3,7 @@ import asyncio
 from typing import Any, Dict
 from backend.app.workers.celery_app import celery_app
 from backend.app.core.database import SessionLocal
-from backend.app.services.job_state_machine import JobStateMachine, JobStatus
-from backend.app.providers.anthropic_llm import AnthropicLLMProvider
-from backend.app.providers.tavily_research import TavilyResearchProvider
-from backend.app.providers.asset_source import PexelsAssetSourceProvider
-from backend.app.services.research_orchestrator import ResearchOrchestrator
+from backend.app.models.job import JobStatus
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +19,14 @@ def research_script_task(self, job_id: str, project_id: str) -> Dict[str, Any]:
         research (CPU-bound)
     """
     db = SessionLocal()
+    
+    # Resolve imports dynamically to avoid circular import issues
+    from backend.app.services.job_state_machine import JobStateMachine
+    from backend.app.providers.anthropic_llm import AnthropicLLMProvider
+    from backend.app.providers.tavily_research import TavilyResearchProvider
+    from backend.app.providers.asset_source import PexelsAssetSourceProvider
+    from backend.app.services.research_orchestrator import ResearchOrchestrator
+    
     state_machine = JobStateMachine(db)
     
     try:

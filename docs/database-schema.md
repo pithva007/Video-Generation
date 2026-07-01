@@ -131,6 +131,22 @@ Stores segment breakdowns of scripts and timelines.
 * `duration_seconds`: `DOUBLE PRECISION` (Nullable)
 * `created_at`: `TIMESTAMP WITH TIME ZONE` (default `NOW()`)
 
+### Scene Prompts
+Stores detailed, schema-validated visual prompt and style configuration values for each scene.
+* `id`: `UUID` (PK)
+* `scene_id`: `UUID` (FK -> `scenes.id`, Indexed, Unique, CascadeDelete)
+* `visual_prompt`: `TEXT` (NotNull)
+* `camera_notes`: `TEXT` (Nullable)
+* `style_notes`: `TEXT` (Nullable)
+* `duration_seconds`: `DOUBLE PRECISION` (NotNull)
+* `created_at`: `TIMESTAMP WITH TIME ZONE` (default `NOW()`)
+
+### Scene Prompt Artifacts
+Association table mapping scene prompts to the underlying research artifacts they are grounded in.
+* `scene_prompt_id`: `UUID` (FK -> `scene_prompts.id`, CascadeDelete)
+* `research_artifact_id`: `UUID` (FK -> `research_artifacts.id`, CascadeDelete)
+* Primary Key constraint over `(scene_prompt_id, research_artifact_id)`
+
 ### Job Status Histories
 Stores explicit audit trails for state machine status transitions.
 * `id`: `UUID` (PK)

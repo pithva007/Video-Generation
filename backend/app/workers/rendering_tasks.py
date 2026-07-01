@@ -2,7 +2,7 @@ import logging
 from typing import Any, Dict
 from backend.app.workers.celery_app import celery_app
 from backend.app.core.database import SessionLocal
-from backend.app.services.job_state_machine import JobStateMachine, JobStatus
+from backend.app.models.job import JobStatus
 
 logger = logging.getLogger(__name__)
 
@@ -18,6 +18,10 @@ def render_video_composite_task(self, job_id: str, project_id: str) -> Dict[str,
         rendering (GPU/FFmpeg-bound)
     """
     db = SessionLocal()
+    
+    # Resolve imports dynamically to avoid circular import issues
+    from backend.app.services.job_state_machine import JobStateMachine
+    
     state_machine = JobStateMachine(db)
     
     try:

@@ -1,8 +1,9 @@
 import logging
+import asyncio
 from typing import Any, Dict
 from backend.app.workers.celery_app import celery_app
 from backend.app.core.database import SessionLocal
-from backend.app.services.job_state_machine import JobStateMachine, JobStatus
+from backend.app.models.job import JobStatus
 
 logger = logging.getLogger(__name__)
 
@@ -18,31 +19,27 @@ def generate_timeline_plan_task(self, job_id: str, project_id: str) -> Dict[str,
         planning (LLM-bound)
     """
     db = SessionLocal()
+    
+    # Resolve imports dynamically to avoid circular import issues
+    from backend.app.services.job_state_machine import JobStateMachine
+    from backend.app.providers.anthropic_llm import AnthropicLLMProvider
+    from backend.app.services.planner import PlannerService
+    
     state_machine = JobStateMachine(db)
     
     try:
-        # Transition job status to planning
-        state_machine.transition_to(
-            job_id=job_id,
-            to_status=JobStatus.PLANNING,
-            worker_name=self.request.hostname
-        )
+        # Resolve dependencies
+        llm = AnthropicLLMProvider()
+        planner_service = PlannerService(db, llm)
         
-        # Stub raising NotImplementedError
-        raise NotImplementedError("Scene Planner LLM logic is implemented in Phase 4.")
-
-    except NotImplementedError as e:
-        logger.error(f"Stub task executed: {e}")
-        state_machine.transition_to(
-            job_id=job_id,
-            to_status=JobStatus.FAILED,
-            reason=f"NotImplementedError: {str(e)}",
-            worker_name=self.request.hostname
-        )
+        # Execute the async planning pipeline synchronously
+        asyncio.run(planner_service.plan_and_persist_scenes(job_id))
+        
         db.close()
-        raise e
-        
+        return {"status": "success", "job_id": job_id}
+
     except Exception as exc:
+        logger.error(f"Error executing planning task for job {job_id}: {exc}")
         db.close()
         try:
             self.retry(exc=exc)
@@ -52,7 +49,7 @@ def generate_timeline_plan_task(self, job_id: str, project_id: str) -> Dict[str,
             state_machine_fail.transition_to(
                 job_id=job_id,
                 to_status=JobStatus.FAILED,
-                reason=f"Max retries exhausted: {str(exc)}",
+                reason=f"Max retries exhausted in Celery: {str(exc)}",
                 worker_name=self.request.hostname
             )
             db_fail.close()
