@@ -15,6 +15,7 @@ from backend.app.core.logger import setup_logging
 from backend.app.core.metrics import http_requests_total
 from backend.app.exceptions.custom_exceptions import BaseAppException
 from backend.app.api.projects import router as projects_router
+from backend.app.api.workspaces import router as workspaces_router
 from backend.app.api.jobs import router as jobs_router
 from backend.app.api.auth import router as auth_router
 from backend.app.api.users import router as users_router
@@ -158,6 +159,7 @@ async def global_middleware(request: Request, call_next):
 
 # ─── Register API Routers ─────────────────────────────────────────────────────
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(workspaces_router, prefix="/api/v1")
 app.include_router(projects_router, prefix="/api/v1")
 app.include_router(jobs_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")

@@ -57,6 +57,15 @@ class RenderOrchestrator:
                 if res.status_code != 200:
                     raise RenderError(f"Failed downloading external stock asset: {asset_path}")
                 data_bytes = res.content
+        elif asset_path.startswith("file://"):
+            # LocalStorageProvider.upload() returns "file://<absolute-path>", which
+            # is what's persisted as GeneratedAsset.storage_path — not a key relative
+            # to base_directory, so it can't go through storage.download() unchanged.
+            local_path = asset_path[len("file://"):]
+            if not os.path.exists(local_path):
+                raise RenderError(f"Local asset file not found: {local_path}")
+            with open(local_path, "rb") as f:
+                data_bytes = f.read()
         else:
             stream = await storage.download(asset_path)
             data_bytes = stream.getvalue()
@@ -180,6 +189,10 @@ class RenderOrchestrator:
                 word_timestamps=global_word_timestamps,
                 storage_path=sub_storage_path
             )
+            # transcribe_audio_to_srt_url only uploads to the StorageProvider and
+            # returns a URL — it never writes the local srt_path that the ffmpeg
+            # subtitle burn step below needs, so fetch it back to disk.
+            await self._download_asset_to_local(storage, srt_url, srt_path)
 
             # Register subtitles as a GeneratedAsset
             sub_asset = GeneratedAsset(

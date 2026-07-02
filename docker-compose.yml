@@ -77,11 +77,15 @@ services:
     restart: always
     ports:
       - "8000:8000"
+    env_file:
+      - .env
     environment:
       - ENVIRONMENT=development
       - DEBUG=true
       - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/video_generation
       - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
       - STORAGE_PROVIDER=minio
       - STORAGE_ENDPOINT=minio:9000
       - STORAGE_ACCESS_KEY=minioadmin
@@ -99,6 +103,8 @@ services:
     volumes:
       - ./backend:/workspace/backend
       - ./prompts:/workspace/prompts
+      - ./configs:/workspace/configs
+      - ./scripts:/workspace/scripts
       - ./temp:/workspace/temp
       - ./storage:/workspace/storage
       - ./logs:/workspace/logs
@@ -120,12 +126,16 @@ services:
       dockerfile: docker/Dockerfile.worker
     container_name: vg_worker
     restart: always
-    command: celery -A backend.app.workers.celery_app worker --loglevel=info -Q queue.planning,queue.research,queue.image_gen,queue.video_gen,queue.voice_gen,queue.render,queue.cleanup
+    command: celery -A backend.app.workers.celery_app worker --loglevel=info --concurrency=2 -Q queue.planning,queue.research,queue.image_gen,queue.video_gen,queue.voice_gen,queue.render,queue.cleanup
+    env_file:
+      - .env
     environment:
       - ENVIRONMENT=development
       - DEBUG=true
       - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/video_generation
       - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
       - STORAGE_PROVIDER=minio
       - STORAGE_ENDPOINT=minio:9000
       - STORAGE_ACCESS_KEY=minioadmin
@@ -143,6 +153,8 @@ services:
     volumes:
       - ./backend:/workspace/backend
       - ./prompts:/workspace/prompts
+      - ./configs:/workspace/configs
+      - ./scripts:/workspace/scripts
       - ./temp:/workspace/temp
       - ./storage:/workspace/storage
       - ./logs:/workspace/logs

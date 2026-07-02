@@ -110,10 +110,18 @@ class FFmpegComposer:
         self._run_cmd(cmd, "Mix voiceover with scene video")
 
     def concatenate_scenes(self, scene_paths: List[str], output_path: str) -> None:
-        """Sequentially concatenates scene clips into a single video file using a filter complex."""
+        """Concatenates scene clips into a single video file.
+
+        Uses the concat demuxer (stream copy) rather than the concat filter:
+        every input here already has matching codec/resolution/pixel format
+        from the scale_and_pad_video + mix_voiceover_on_video steps upstream,
+        so a filter-graph re-encode of N simultaneous decoders is unnecessary
+        and was observed to get SIGKILLed (OOM) once scene counts grew past a
+        handful of clips. Stream copy avoids decoding/encoding entirely.
+        """
         if not scene_paths:
             raise RenderError("Cannot concatenate empty scene list.")
-        
+
         if len(scene_paths) == 1:
             # Skip concat, copy directly
             cmd = [
@@ -125,27 +133,20 @@ class FFmpegComposer:
             self._run_cmd(cmd, "Copy single scene output")
             return
 
-        # Build concat filter complex
-        # Form: [0:v][0:a][1:v][1:a]...concat=n=N:v=1:a=1[v][a]
-        inputs = []
-        filter_complex = ""
-        for idx, path in enumerate(scene_paths):
-            inputs.extend(["-i", path])
-            filter_complex += f"[{idx}:v][idx:a]" if False else f"[{idx}:v][{idx}:a]" # fix string format
-            
-        n_inputs = len(scene_paths)
-        filter_complex += f"concat=n={n_inputs}:v=1:a=1[v][a]"
-        
-        cmd = [self.ffmpeg_path, "-y"] + inputs + [
-            "-filter_complex", filter_complex,
-            "-map", "[v]",
-            "-map", "[a]",
-            "-c:v", "libx264",
-            "-pix_fmt", "yuv420p",
-            "-c:a", "aac",
+        concat_list_path = os.path.join(os.path.dirname(output_path), "concat_list.txt")
+        with open(concat_list_path, "w") as f:
+            for path in scene_paths:
+                escaped = path.replace("'", "'\\''")
+                f.write(f"file '{escaped}'\n")
+
+        cmd = [
+            self.ffmpeg_path, "-y",
+            "-f", "concat", "-safe", "0",
+            "-i", concat_list_path,
+            "-c", "copy",
             output_path
         ]
-        self._run_cmd(cmd, f"Concatenate {n_inputs} scenes")
+        self._run_cmd(cmd, f"Concatenate {len(scene_paths)} scenes")
 
     def mix_background_music(self, video_path: str, music_path: str, output_path: str, db_level: float = -18.0) -> None:
         """Mixes background music track under the concatenated video track at the specified volume."""

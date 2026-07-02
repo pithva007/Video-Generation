@@ -24,14 +24,14 @@ def generate_timeline_plan_task(self, job_id: str, project_id: str) -> Dict[str,
     
     # Resolve imports dynamically to avoid circular import issues
     from backend.app.services.job_state_machine import JobStateMachine
-    from backend.app.providers.anthropic_llm import AnthropicLLMProvider
+    from backend.app.providers.groq_llm import GroqLLMProvider
     from backend.app.services.planner import PlannerService
-    
+
     state_machine = JobStateMachine(db)
-    
+
     try:
         # Resolve dependencies
-        llm = AnthropicLLMProvider()
+        llm = GroqLLMProvider()
         planner_service = PlannerService(db, llm)
         
         # Execute the async planning pipeline synchronously

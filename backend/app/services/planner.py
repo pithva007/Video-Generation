@@ -21,27 +21,36 @@ from backend.app.repositories.project import project_repository
 logger = logging.getLogger(__name__)
 
 def get_prompt_templates(filename: str, section: str) -> Tuple[str, str]:
-    """Loads prompt templates from prompts/ filename."""
+    """Loads prompt templates from prompts/ filename.
+
+    Prompt files declare a system section and a matching user section as
+    separate top-level "## " headers (e.g. "## PLANNER_SYSTEM_PROMPT" and
+    "## PLANNER_USER_PROMPT"), not as "### System"/"### User" sub-headers
+    within a single section.
+    """
     import os
     path = os.path.abspath(os.path.join(os.path.dirname(__file__), f"../../../prompts/{filename}"))
     if not os.path.exists(path):
         path = f"/Users/khushpithva/Documents/Projects/Video-Generation/prompts/{filename}"
-        
+
     with open(path, "r") as f:
         content = f.read()
-    
-    parts = content.split("## ")
-    for part in parts:
-        if part.strip().startswith(section):
-            sys_part = part.split("### System")[-1].split("### User")[0].strip()
-            user_part = ""
-            if "### User" in part:
-                user_part = part.split("### User")[-1].split("---")[0].strip()
-            else:
-                sys_part = part.split("### System")[-1].strip()
-            return sys_part, user_part
-            
-    raise ValueError(f"Prompt section {section} not found in prompts/{filename}")
+
+    sections: Dict[str, str] = {}
+    for part in content.split("## "):
+        part = part.strip()
+        if not part:
+            continue
+        name, _, body = part.partition("\n")
+        sections[name.strip()] = body.strip()
+
+    if section not in sections:
+        raise ValueError(f"Prompt section {section} not found in prompts/{filename}")
+
+    user_section = section.replace("SYSTEM_PROMPT", "USER_PROMPT")
+    sys_part = sections[section]
+    user_part = sections.get(user_section, "")
+    return sys_part, user_part
 
 
 class PlannerService:

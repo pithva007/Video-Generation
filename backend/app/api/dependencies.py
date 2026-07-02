@@ -10,11 +10,13 @@ from backend.app.providers.local_storage import LocalStorageProvider
 from backend.app.providers.s3_storage import S3StorageProvider
 from backend.app.providers.celery_queue import CeleryQueueProvider
 from backend.app.providers.anthropic_llm import AnthropicLLMProvider
+from backend.app.providers.groq_llm import GroqLLMProvider
 from backend.app.providers.tavily_research import TavilyResearchProvider
 from backend.app.providers.asset_source import PexelsAssetSourceProvider
 from backend.app.services.auth import AuthenticationService
 from backend.app.services.user import UserService
 from backend.app.services.project import ProjectService
+from backend.app.services.workspace import WorkspaceService
 from backend.app.services.job import JobService
 from backend.app.services.storage import StorageService
 from backend.app.services.queue_service import QueueService
@@ -50,6 +52,10 @@ def get_current_user(
 
 def get_project_service(db: Session = Depends(get_db)) -> ProjectService:
     return ProjectService(db)
+
+
+def get_workspace_service(db: Session = Depends(get_db)) -> WorkspaceService:
+    return WorkspaceService(db)
 
 
 def get_queue_provider() -> CeleryQueueProvider:
@@ -103,8 +109,10 @@ def get_capacity_service(db: Session = Depends(get_db)) -> CapacityService:
     return CapacityService(db)
 
 
-def get_llm_provider() -> AnthropicLLMProvider:
-    return AnthropicLLMProvider()
+def get_llm_provider() -> GroqLLMProvider:
+    # Groq is the active LLM provider; AnthropicLLMProvider remains available
+    # in backend.app.providers.anthropic_llm as an alternative but is not used by default.
+    return GroqLLMProvider()
 
 
 def get_research_provider() -> TavilyResearchProvider:
@@ -117,7 +125,7 @@ def get_asset_source_provider() -> PexelsAssetSourceProvider:
 
 def get_research_orchestrator(
     db: Session = Depends(get_db),
-    llm: AnthropicLLMProvider = Depends(get_llm_provider),
+    llm: GroqLLMProvider = Depends(get_llm_provider),
     research: TavilyResearchProvider = Depends(get_research_provider),
     asset_source: PexelsAssetSourceProvider = Depends(get_asset_source_provider)
 ) -> ResearchOrchestrator:

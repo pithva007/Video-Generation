@@ -41,11 +41,14 @@ class Settings(BaseSettings):
     # External Provider Keys
     OPENAI_API_KEY: Optional[str] = None
     ANTHROPIC_API_KEY: Optional[str] = None
+    GROQ_API_KEY: Optional[str] = None
+    GROQ_MODEL: str = "llama-3.3-70b-versatile"
     QWEN_API_KEY: Optional[str] = None
     TAVILY_API_KEY: Optional[str] = None
     PEXELS_API_KEY: Optional[str] = None
     REPLICATE_API_TOKEN: Optional[str] = None
     ELEVENLABS_API_KEY: Optional[str] = None
+    HF_TOKEN: Optional[str] = None
 
     # AI Model Adapter Endpoints (Phase 6)
     FLUX_API_URL: Optional[str] = None
@@ -54,6 +57,21 @@ class Settings(BaseSettings):
     COGVIDEOX_API_URL: Optional[str] = None
     XTTS_API_URL: Optional[str] = None
     AUDIOCRAFT_API_URL: Optional[str] = None
+
+    # Alternative provider routing (pragmatic alternatives to self-hosted GPU
+    # endpoints above; additive, does not replace the *_API_URL path)
+    TTS_PROVIDER: str = "self_hosted"  # self_hosted, replicate, kokoro_local
+    REPLICATE_XTTS_MODEL: Optional[str] = None
+    VIDEO_PROVIDER: str = "self_hosted"  # self_hosted, replicate, hf_space
+    REPLICATE_WAN_MODEL: Optional[str] = None
+    # Comma-separated list of Hugging Face Space IDs ("owner/name") hosting a
+    # text-to-video Gradio API, tried in order (Spaces come and go, so more
+    # than one can be configured as fallbacks).
+    HF_VIDEO_SPACES: str = "Lightricks/ltx-video-distilled"
+    # Bypasses the stock-asset short-circuit in generate_scene_visual so every
+    # scene goes through AI video generation instead. Default off (stock is
+    # cheaper/faster in production); flip on only to validate an AI provider path.
+    FORCE_AI_VIDEO_GENERATION: bool = False
 
     # Cost Calculation Token Rates (per 1k tokens)
     LLM_PROMPT_TOKEN_RATE: float = 0.015  # e.g., $0.015/1k tokens

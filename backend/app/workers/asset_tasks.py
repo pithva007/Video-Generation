@@ -71,7 +71,7 @@ def generate_assets_task(self, job_id: str, scene_id: str) -> Dict[str, Any]:
         
         # Wait for the workflow chain to complete if not running in eager mode
         if not celery_app.conf.task_always_eager:
-            result.get(timeout=300.0)
+            result.get(timeout=1200.0, disable_sync_subtasks=False)  # visual+voice groups now run serialized (worker concurrency=2) against a rate-limited free HF Space; 300s was sized for parallel execution
 
         db.close()
         return {"status": "success", "job_id": str(clean_job_id)}

@@ -49,7 +49,7 @@ celery_app.conf.update(
     task_acks_late=True,
     task_reject_on_worker_lost=True,
     # Max task execution configurations
-    task_time_limit=900,  # 15 minutes max
+    task_time_limit=1800,  # 30 minutes max — generate_assets_task blocks on the full serialized visual+voice+music chain
 )
 
 # Include cleanup task in Celery Beat schedule to run daily at midnight

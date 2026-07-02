@@ -68,6 +68,7 @@ def research_script_task(self, job_id: str, project_id: str) -> Dict[str, Any]:
 
 
 import httpx
+from io import BytesIO
 from backend.app.providers.local_storage import LocalStorageProvider
 from backend.app.providers.s3_storage import S3StorageProvider
 
@@ -104,9 +105,9 @@ async def _prewarm_assets(job_id: str):
                     if response.status_code == 200:
                         # Save to storage
                         storage_path = f"prewarmed/stock_{art.id}.png"
-                        await storage.upload_asset(
+                        await storage.upload(
                             file_path=storage_path,
-                            data=response.content,
+                            data=BytesIO(response.content),
                             content_type="image/png"
                         )
                         # Generate access URL

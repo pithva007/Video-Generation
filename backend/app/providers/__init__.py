@@ -1,13 +1,19 @@
 from backend.app.providers.llm import LLMProvider, LLMCompletionRequest, LLMCompletionResponse
 from backend.app.providers.anthropic_llm import AnthropicLLMProvider
+from backend.app.providers.groq_llm import GroqLLMProvider
 from backend.app.providers.image import ImageGenerator, ImageGenerationRequest, ImageGenerationResponse
 from backend.app.providers.flux_adapter import FLUXAdapter
 from backend.app.providers.video import VideoGenerator, VideoGenerationRequest, VideoGenerationResponse
 from backend.app.providers.wan_adapter import WanAdapter
 from backend.app.providers.ltx_adapter import LTXAdapter
 from backend.app.providers.cogvideox_adapter import CogVideoXAdapter
+from backend.app.providers.replicate_base import ReplicateClient
+from backend.app.providers.replicate_wan import ReplicateWanProvider
+from backend.app.providers.hf_space_video import HFSpaceVideoProvider
 from backend.app.providers.speech import SpeechGenerator, SpeechGenerationRequest, SpeechGenerationResponse, WordTimestamp
 from backend.app.providers.xtts_adapter import XTTSAdapter
+from backend.app.providers.replicate_xtts import ReplicateXTTSProvider
+from backend.app.providers.kokoro_local import KokoroLocalProvider
 from backend.app.providers.music import MusicGenerator, MusicGenerationRequest, MusicGenerationResponse
 from backend.app.providers.audiocraft_adapter import AudioCraftAdapter
 from backend.app.providers.subtitle import SubtitleGenerator, SubtitleCompilationRequest, SubtitleCompilationResponse, SubtitleStyle
@@ -26,6 +32,7 @@ __all__ = [
     "LLMCompletionRequest",
     "LLMCompletionResponse",
     "AnthropicLLMProvider",
+    "GroqLLMProvider",
     "ImageGenerator",
     "ImageGenerationRequest",
     "ImageGenerationResponse",
@@ -36,11 +43,16 @@ __all__ = [
     "WanAdapter",
     "LTXAdapter",
     "CogVideoXAdapter",
+    "ReplicateClient",
+    "ReplicateWanProvider",
+    "HFSpaceVideoProvider",
     "SpeechGenerator",
     "SpeechGenerationRequest",
     "SpeechGenerationResponse",
     "WordTimestamp",
     "XTTSAdapter",
+    "ReplicateXTTSProvider",
+    "KokoroLocalProvider",
     "MusicGenerator",
     "MusicGenerationRequest",
     "MusicGenerationResponse",

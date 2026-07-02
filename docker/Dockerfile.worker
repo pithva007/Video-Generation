@@ -18,9 +18,20 @@ WORKDIR /workspace
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Bake in Kokoro-82M ONNX model weights for fully offline, CPU-only local TTS
+# (int8-quantized: ~92MB vs ~326MB fp32 — smaller/faster with no GPU needed).
+# Cached as its own layer so rebuilds only re-download if this line changes.
+RUN mkdir -p /workspace/models/kokoro && \
+    curl -fL -o /workspace/models/kokoro/kokoro-v1.0.int8.onnx \
+        https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.int8.onnx && \
+    curl -fL -o /workspace/models/kokoro/voices-v1.0.bin \
+        https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+
 # Copy backend files
 COPY backend/ /workspace/backend/
 COPY prompts/ /workspace/prompts/
+COPY configs/ /workspace/configs/
+COPY scripts/ /workspace/scripts/
 
 ENV PYTHONPATH=/workspace
 ENV PYTHONUNBUFFERED=1
