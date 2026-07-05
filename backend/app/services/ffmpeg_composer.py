@@ -44,6 +44,41 @@ class FFmpegComposer:
             logger.error(f"Failed executing FFmpeg command [{desc}]: {e}")
             raise RenderError(f"System error executing FFmpeg: {str(e)}")
 
+    def probe_duration(self, media_path: str) -> float:
+        """Returns the duration of a media file in seconds via ffprobe."""
+        cmd = [
+            self.ffprobe_path,
+            "-v", "error",
+            "-show_entries", "format=duration",
+            "-of", "csv=p=0",
+            media_path
+        ]
+        try:
+            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False)
+            return float(res.stdout.strip())
+        except Exception as e:
+            logger.warning(f"Failed to probe duration for {media_path}: {e}")
+            return 0.0
+
+    def fit_video_to_duration(self, input_path: str, output_path: str, duration_seconds: float, fps: int = 30) -> None:
+        """Loops (if too short) and trims a clip so it lasts exactly the given duration.
+
+        Also normalizes frame rate so downstream concat-by-streamcopy sees
+        uniform streams regardless of the source footage's fps.
+        """
+        cmd = [
+            self.ffmpeg_path, "-y",
+            "-stream_loop", "-1",
+            "-i", input_path,
+            "-t", f"{max(duration_seconds, 0.5):.3f}",
+            "-r", str(fps),
+            "-c:v", "libx264",
+            "-pix_fmt", "yuv420p",
+            "-an",
+            output_path
+        ]
+        self._run_cmd(cmd, f"Fit video to {duration_seconds:.2f}s")
+
     def has_audio_stream(self, video_path: str) -> bool:
         """Uses ffprobe to detect if a video file contains any audio stream."""
         cmd = [
@@ -95,13 +130,16 @@ class FFmpegComposer:
                 output_path
             ]
         else:
-            # Video has no audio. Map voiceover directly
+            # Video has no audio. Map voiceover directly, padding it with
+            # silence so the full video duration is preserved (-shortest then
+            # ends exactly at the video stream's end, not the voiceover's).
             cmd = [
                 self.ffmpeg_path, "-y",
                 "-i", video_path,
                 "-i", voiceover_path,
                 "-map", "0:v:0",
                 "-map", "1:a:0",
+                "-af", "apad",
                 "-c:v", "copy",
                 "-c:a", "aac",
                 "-shortest",
@@ -171,25 +209,67 @@ class FFmpegComposer:
         self._run_cmd(cmd, f"Mix background music at {db_level} dB (factor {volume_factor})")
 
     def burn_subtitles_and_encode(
-        self, 
-        video_path: str, 
-        srt_path: str, 
-        output_path: str, 
-        bitrate_kbps: int = 4000
+        self,
+        video_path: str,
+        srt_path: str,
+        output_path: str,
+        bitrate_kbps: int = 4000,
+        title: Optional[str] = None
     ) -> None:
-        """Burns SRT subtitle track into video and performs final standard H.264 encode."""
+        """Burns SRT subtitle track (and an optional fading title card) into video and performs final H.264 encode."""
         # To avoid escaping complex paths with colons/spaces in the subtitles filter,
         # we change working directories or use relative paths.
         # For reliability, we copy srt file locally or reference it directly.
         # Since we run inside a temp directory, we can use a relative file reference.
         srt_filename = os.path.basename(srt_path)
         srt_dir = os.path.dirname(srt_path)
-        
+
+        filters = []
+
+        if title:
+            # drawtext reads the title from a file so no filter-graph escaping
+            # of user-provided text is needed. Wrap long titles so the overlay
+            # never runs off the frame edges.
+            wrapped_lines: List[str] = []
+            line = ""
+            for word in title.strip().split():
+                if line and len(line) + 1 + len(word) > 18:
+                    wrapped_lines.append(line)
+                    line = word
+                else:
+                    line = f"{line} {word}".strip()
+            if line:
+                wrapped_lines.append(line)
+
+            title_txt_path = os.path.join(srt_dir, "title_overlay.txt")
+            with open(title_txt_path, "w", encoding="utf-8") as tf:
+                tf.write("\n".join(wrapped_lines))
+            font_file = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+            fade = "if(lt(t\\,0.4)\\,t/0.4\\,if(lt(t\\,3.2)\\,1\\,max(0\\,(3.8-t)/0.6)))"
+            filters.append(
+                "drawtext=textfile=title_overlay.txt"
+                f":fontfile={font_file}"
+                ":fontcolor=white"
+                ":fontsize=(w/16)"
+                ":line_spacing=10"
+                ":text_align=center"
+                ":box=1:boxcolor=black@0.45:boxborderw=22"
+                ":x=(w-text_w)/2:y=h*0.12"
+                f":alpha={fade}"
+            )
+
+        # Readable lower-third subtitles: bold, outlined, lifted off the bottom edge
+        sub_style = (
+            "FontName=DejaVu Sans,Bold=1,Fontsize=15,PrimaryColour=&H00FFFFFF,"
+            "OutlineColour=&HB0000000,BorderStyle=1,Outline=2,Shadow=0,MarginV=36,Alignment=2"
+        )
+        filters.append(f"subtitles={srt_filename}:force_style='{sub_style}'")
+
         # Run FFmpeg in the directory where the SRT lives
         cmd = [
             self.ffmpeg_path, "-y",
             "-i", video_path,
-            "-vf", f"subtitles={srt_filename}",
+            "-vf", ",".join(filters),
             "-c:v", "libx264",
             "-b:v", f"{bitrate_kbps}k",
             "-pix_fmt", "yuv420p",

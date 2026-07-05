@@ -5,6 +5,7 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { api } from "../../lib/api-client";
+import { useAuth } from "../../lib/auth";
 import { useRouter } from "next/navigation";
 import { Loader2, Monitor, Smartphone, Square, Sparkles, AlertCircle } from "lucide-react";
 
@@ -38,6 +39,7 @@ const STYLE_OPTIONS = ["Cinematic", "Documentary", "Commercial", "Dynamic"];
 
 export function GenerateForm() {
   const router = useRouter();
+  const { activeWorkspace, isLoading: isAuthLoading } = useAuth();
   const [error, setError] = useState<string | null>(null);
 
   const {
@@ -62,6 +64,10 @@ export function GenerateForm() {
 
   const onSubmit = async (data: GenerateFields) => {
     setError(null);
+    if (!activeWorkspace) {
+      setError("Your workspace is still loading — try again in a moment.");
+      return;
+    }
     try {
       // 1. Create project
       const project = await api.projects.create({
@@ -242,13 +248,13 @@ export function GenerateForm() {
         {/* Submit button */}
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || isAuthLoading || !activeWorkspace}
           className="flex w-full items-center justify-center rounded-md bg-accent py-3 text-sm font-semibold text-white transition-colors hover:bg-accent-hover focus:outline-none disabled:opacity-50 mt-8"
         >
-          {isSubmitting ? (
+          {isSubmitting || isAuthLoading ? (
             <Loader2 className="h-4 w-4 animate-spin mr-2" />
           ) : null}
-          <span>Generate Video →</span>
+          <span>{isAuthLoading ? "Loading workspace…" : "Generate Video →"}</span>
         </button>
       </form>
     </div>

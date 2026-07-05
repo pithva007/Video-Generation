@@ -104,12 +104,23 @@ class CircuitBreaker:
                     
                     if attempt == max_retries - 1:
                         raise e
-                        
+
                     # Calculate exponential delay with backoff
                     delay = base_delay * (2 ** attempt)
                     if jitter_pct > 0:
                         delay += delay * random.uniform(-jitter_pct, jitter_pct)
-                        
+
+                    # Rate-limited calls need to outwait the provider's quota
+                    # window (e.g. Groq free tier resets per minute); a 2-4s
+                    # backoff just burns the remaining attempts. Honor the
+                    # provider's suggested wait when it names one.
+                    err_text = str(e)
+                    if "429" in err_text or "rate_limit" in err_text.lower():
+                        import re
+                        hinted = re.search(r"try again in (\d+(?:\.\d+)?)s", err_text)
+                        suggested = float(hinted.group(1)) + 1.5 if hinted else 15.0
+                        delay = max(delay, suggested)
+
                     logger.warning(f"Provider '{provider_name}' failed (attempt {attempt+1}/{max_retries}): {e}. Retrying in {delay:.2f}s...")
                     await asyncio.sleep(max(0.1, delay))
 

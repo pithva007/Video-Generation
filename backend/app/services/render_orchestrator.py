@@ -134,22 +134,34 @@ class RenderOrchestrator:
                 local_vis = os.path.join(temp_dir, f"scene_{idx}_raw.mp4")
                 local_voice = os.path.join(temp_dir, f"scene_{idx}_voice.wav")
                 local_scaled = os.path.join(temp_dir, f"scene_{idx}_scaled.mp4")
+                local_fitted = os.path.join(temp_dir, f"scene_{idx}_fitted.mp4")
                 local_mixed = os.path.join(temp_dir, f"scene_{idx}_mixed.mp4")
 
                 # Download visual and audio files
                 await self._download_asset_to_local(storage, visual_asset.storage_path, local_vis)
                 await self._download_asset_to_local(storage, voice_asset.storage_path, local_voice)
 
+                # Pace the scene by its actual narration length, not the
+                # planned estimate — this keeps subtitles in sync and stops
+                # clips from freezing on their last frame under long audio.
+                voice_duration = self.composer.probe_duration(local_voice)
+                if voice_duration <= 0.0:
+                    voice_duration = scene.duration_seconds or 3.0
+                scene_duration = voice_duration + 0.35  # small breath between scenes
+
                 # Letterbox/scale scene video clip to match project aspect ratio
                 self.composer.scale_and_pad_video(local_vis, local_scaled, width, height)
 
+                # Loop/trim the clip so its length matches the narration
+                self.composer.fit_video_to_duration(local_scaled, local_fitted, scene_duration)
+
                 # Mix voiceover onto scaled scene video clip
-                self.composer.mix_voiceover_on_video(local_scaled, local_voice, local_mixed)
+                self.composer.mix_voiceover_on_video(local_fitted, local_voice, local_mixed)
                 scene_mixed_paths.append(local_mixed)
 
                 # Reconstruct/map word timestamps aligned with the timeline offset
                 words = (scene.narration_text or "").split()
-                word_dur = (scene.duration_seconds or 3.0) / max(len(words), 1)
+                word_dur = voice_duration / max(len(words), 1)
                 for w_idx, word in enumerate(words):
                     global_word_timestamps.append(
                         WordTimestamp(
@@ -158,7 +170,7 @@ class RenderOrchestrator:
                             end_time=timeline_offset + (w_idx + 1) * word_dur
                         )
                     )
-                timeline_offset += (scene.duration_seconds or 3.0)
+                timeline_offset += scene_duration
 
             # Step B: Concatenate scene clips sequentially
             concat_path = os.path.join(temp_dir, "concat.mp4")
@@ -212,7 +224,8 @@ class RenderOrchestrator:
                 video_path=final_mixed_path,
                 srt_path=srt_path,
                 output_path=final_mp4_path,
-                bitrate_kbps=4000
+                bitrate_kbps=4000,
+                title=project.title
             )
 
             # Step F: Upload final video file to StorageProvider

@@ -15,9 +15,11 @@ export function OutputPanel({ job }: OutputPanelProps) {
   const [isRetrying, setIsRetrying] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
 
-  // Construct local stream/download URLs
-  const videoStorageKey = `storage/test/${job.id}/output/final.mp4`;
-  const srtStorageKey = `storage/test/${job.id}/output/subtitles.srt`;
+  // Construct local stream/download URLs; keys are prefixed with the
+  // backend's ENVIRONMENT segment (see render_orchestrator storage paths)
+  const storageEnv = process.env.NEXT_PUBLIC_STORAGE_ENV || "development";
+  const videoStorageKey = `${storageEnv}/${job.id}/output/final.mp4`;
+  const srtStorageKey = `${storageEnv}/${job.id}/output/subtitles.srt`;
   
   const videoUrl = `/api/video?path=${encodeURIComponent(videoStorageKey)}`;
   const srtUrl = `/api/video?path=${encodeURIComponent(srtStorageKey)}`;

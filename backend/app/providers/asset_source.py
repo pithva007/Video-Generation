@@ -23,6 +23,7 @@ class AssetSourceItem(BaseModel):
 class AssetSourceRequest(BaseModel):
     keywords: List[str]
     max_results_per_keyword: int = 3
+    orientation: str = ""  # "portrait" | "landscape" | "square" — matches project aspect
 
 
 class AssetSourceResponse(BaseModel):
@@ -51,7 +52,7 @@ class PexelsAssetSourceProvider(AssetSourceProvider):
         self.photo_search_url = "https://api.pexels.com/v1/search"
         self.video_search_url = "https://api.pexels.com/videos/search"
 
-    async def _search_keyword_photos(self, client: httpx.AsyncClient, keyword: str, limit: int) -> List[AssetSourceItem]:
+    async def _search_keyword_photos(self, client: httpx.AsyncClient, keyword: str, limit: int, orientation: str = "") -> List[AssetSourceItem]:
         """Queries Pexels photo search endpoint."""
         if not self.api_key:
             logger.warning("Pexels API Key missing. Returning mock image asset.")
@@ -69,6 +70,8 @@ class PexelsAssetSourceProvider(AssetSourceProvider):
 
         headers = {"Authorization": self.api_key}
         params = {"query": keyword, "per_page": limit}
+        if orientation:
+            params["orientation"] = orientation
 
         try:
             response = await client.get(self.photo_search_url, headers=headers, params=params)
@@ -96,7 +99,7 @@ class PexelsAssetSourceProvider(AssetSourceProvider):
             logger.error(f"Error calling Pexels photos for '{keyword}': {e}")
             return []
 
-    async def _search_keyword_videos(self, client: httpx.AsyncClient, keyword: str, limit: int) -> List[AssetSourceItem]:
+    async def _search_keyword_videos(self, client: httpx.AsyncClient, keyword: str, limit: int, orientation: str = "") -> List[AssetSourceItem]:
         """Queries Pexels video search endpoint."""
         if not self.api_key:
             logger.warning("Pexels API Key missing. Returning mock video asset.")
@@ -114,6 +117,8 @@ class PexelsAssetSourceProvider(AssetSourceProvider):
 
         headers = {"Authorization": self.api_key}
         params = {"query": keyword, "per_page": limit}
+        if orientation:
+            params["orientation"] = orientation
 
         try:
             response = await client.get(self.video_search_url, headers=headers, params=params)
@@ -124,13 +129,19 @@ class PexelsAssetSourceProvider(AssetSourceProvider):
             data = response.json()
             items = []
             for video in data.get("videos", []):
-                # Get the best download link
+                # Pick the highest-resolution rendition that stays within
+                # 1080p-class bounds — files[0] is an arbitrary (often tiny
+                # 360p) rendition.
                 files = video.get("video_files", [])
                 download_url = ""
                 if files:
-                    # Choose a standard definition or high definition link
-                    download_url = files[0].get("link", "")
-                
+                    def _rendition_rank(f: dict) -> int:
+                        w, h = f.get("width") or 0, f.get("height") or 0
+                        pixels = w * h
+                        return pixels if max(w, h) <= 2048 else -pixels
+                    best = max(files, key=_rendition_rank)
+                    download_url = best.get("link", "")
+
                 items.append(
                     AssetSourceItem(
                         title=f"Pexels Video: {keyword}",
@@ -158,8 +169,8 @@ class PexelsAssetSourceProvider(AssetSourceProvider):
             async with httpx.AsyncClient(timeout=15.0) as client:
                 tasks = []
                 for kw in request.keywords:
-                    tasks.append(self._search_keyword_photos(client, kw, request.max_results_per_keyword))
-                    tasks.append(self._search_keyword_videos(client, kw, request.max_results_per_keyword))
+                    tasks.append(self._search_keyword_photos(client, kw, request.max_results_per_keyword, request.orientation))
+                    tasks.append(self._search_keyword_videos(client, kw, request.max_results_per_keyword, request.orientation))
                 
                 task_outputs = await asyncio.gather(*tasks, return_exceptions=True)
                 for out in task_outputs:

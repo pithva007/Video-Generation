@@ -348,8 +348,13 @@ class ResearchOrchestrator:
             facts_data = json.loads(f_res.content)
             extracted_facts = facts_data.get("facts", [])
 
-            # 4. Cache Miss - Licensed stock asset lookup
-            asset_response = await self.asset_source.find_assets(AssetSourceRequest(keywords=keywords))
+            # 4. Cache Miss - Licensed stock asset lookup, matching the
+            # project's aspect so portrait shorts don't get landscape footage
+            orientation_map = {"9:16": "portrait", "16:9": "landscape", "1:1": "square"}
+            asset_response = await self.asset_source.find_assets(AssetSourceRequest(
+                keywords=keywords,
+                orientation=orientation_map.get(project.aspect_ratio or "", "")
+            ))
             self._log_cost(
                 job_id=str(job.id),
                 stage=CostStage.RESEARCH,

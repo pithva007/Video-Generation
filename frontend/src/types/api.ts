@@ -3,7 +3,7 @@ import { z } from "zod";
 export const UserSchema = z.object({
   id: z.string().uuid(),
   email: z.string().email(),
-  workspace_id: z.string().uuid(),
+  is_active: z.boolean().optional(),
   created_at: z.string()
 });
 export type User = z.infer<typeof UserSchema>;
@@ -11,21 +11,22 @@ export type User = z.infer<typeof UserSchema>;
 export const WorkspaceSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
-  owner_id: z.string().uuid(),
+  organization_id: z.string().uuid(),
   created_at: z.string()
 });
 export type Workspace = z.infer<typeof WorkspaceSchema>;
 
+// Mirrors the backend's ProjectResponse shape
 export const ProjectSchema = z.object({
   id: z.string().uuid(),
-  user_id: z.string().uuid(),
-  workspace_id: z.string().uuid(),
-  title: z.string().max(100),
-  script: z.string().min(50).max(2000),
+  title: z.string(),
+  script: z.string(),
   duration: z.number(),
   aspect_ratio: z.enum(["16:9", "9:16", "1:1"]),
   style: z.string(),
-  created_at: z.string()
+  status: z.string(),
+  created_at: z.string(),
+  updated_at: z.string().optional()
 });
 export type Project = z.infer<typeof ProjectSchema>;
 
@@ -40,7 +41,8 @@ export const JobStatus = z.enum([
   "assets_complete",
   "rendering",
   "completed",
-  "failed"
+  "failed",
+  "cancelled"
 ]);
 export type JobStatusType = z.infer<typeof JobStatus>;
 
@@ -54,19 +56,31 @@ export const JobStatusHistorySchema = z.object({
 });
 export type JobStatusHistory = z.infer<typeof JobStatusHistorySchema>;
 
-export const JobSchema = z.object({
-  id: z.string().uuid(),
-  project_id: z.string().uuid(),
-  workspace_id: z.string().uuid(),
-  status: JobStatus,
-  queued_reason: z.string().nullable(),
-  celery_task_id: z.string().nullable(),
-  failure_stage: z.string().nullable(),
-  failure_reason: z.string().nullable(),
+export const JobLogItemSchema = z.object({
   created_at: z.string(),
-  updated_at: z.string(),
-  status_history: z.array(JobStatusHistorySchema).optional()
+  log_level: z.string(),
+  message: z.string()
 });
+export type JobLogItem = z.infer<typeof JobLogItemSchema>;
+
+// Mirrors the backend's JobResponse/GenerateResponse shapes, which identify
+// jobs as `job_id`; normalized to `id` for the UI.
+export const JobSchema = z
+  .object({
+    job_id: z.string().uuid(),
+    project_id: z.string().uuid(),
+    status: JobStatus,
+    progress_percent: z.number().optional(),
+    error_message: z.string().nullable().optional(),
+    failure_stage: z.string().nullable().optional(),
+    failure_reason: z.string().nullable().optional(),
+    logs: z.array(JobLogItemSchema).optional(),
+    created_at: z.string()
+  })
+  .transform((j) => ({
+    id: j.job_id,
+    ...j
+  }));
 export type Job = z.infer<typeof JobSchema>;
 
 export const GeneratedAssetType = z.enum([

@@ -1,18 +1,23 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from backend.app.schemas.auth import UserRegister, UserLogin, TokenResponse, TokenRefreshRequest
 from backend.app.services.auth import AuthenticationService
-from backend.app.api.dependencies import get_auth_service
+from backend.app.services.workspace import WorkspaceService
+from backend.app.api.dependencies import get_auth_service, get_workspace_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 async def register(
-    payload: UserRegister, 
-    auth_service: AuthenticationService = Depends(get_auth_service)
+    payload: UserRegister,
+    auth_service: AuthenticationService = Depends(get_auth_service),
+    workspace_service: WorkspaceService = Depends(get_workspace_service)
 ) -> TokenResponse:
     """Registers a new user profile and returns access and refresh JWT tokens."""
     try:
         user = auth_service.register_user(payload.email, payload.password)
+        # The frontend has no workspace-creation UI; without a workspace the
+        # account cannot create projects, so provision a default one here.
+        workspace_service.create_workspace(user_id=str(user.id), name="My Workspace")
         access_token, refresh_token = auth_service.create_tokens(user.id)
         return TokenResponse(access_token=access_token, refresh_token=refresh_token)
     except Exception as e:

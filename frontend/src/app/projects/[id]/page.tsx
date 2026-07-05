@@ -4,6 +4,7 @@ import React, { useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../../lib/api-client";
+import { useAuth } from "../../../lib/auth";
 import { PageWrapper } from "../../../components/layout/PageWrapper";
 import { Loader2 } from "lucide-react";
 
@@ -11,10 +12,13 @@ export default function ProjectRedirectPage() {
   const params = useParams();
   const router = useRouter();
   const projectId = params.id as string;
+  const { activeWorkspace } = useAuth();
 
   const { data: jobs, isLoading } = useQuery({
-    queryKey: ["project-jobs", projectId],
+    queryKey: ["project-jobs", projectId, activeWorkspace?.id],
     queryFn: () => api.jobs.list(),
+    // The backend requires an x-workspace-id header; wait until it's loaded
+    enabled: !!activeWorkspace,
   });
 
   useEffect(() => {

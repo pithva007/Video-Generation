@@ -9,11 +9,13 @@ import Link from "next/link";
 import { Plus, Video, Calendar, Clock, ArrowRight, Loader2, Sparkles, Folder } from "lucide-react";
 
 export default function DashboardPage() {
-  const { user } = useAuth();
-  
+  const { user, activeWorkspace } = useAuth();
+
   const { data: projects, isLoading } = useQuery({
-    queryKey: ["recent-projects"],
+    queryKey: ["recent-projects", activeWorkspace?.id],
     queryFn: () => api.projects.list(),
+    // The backend requires an x-workspace-id header; wait until it's loaded
+    enabled: !!activeWorkspace,
   });
 
   const formatDate = (dateStr: string) => {

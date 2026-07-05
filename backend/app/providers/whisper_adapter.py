@@ -28,15 +28,39 @@ class WhisperAdapter(SubtitleGenerator):
         return f"{hrs:02d}:{mins:02d}:{secs:02d},{millis:03d}"
 
     def timestamps_to_srt(self, word_timestamps: List[WordTimestamp]) -> str:
-        """Assembles list of WordTimestamp objects into a formatted SRT subtitle string."""
+        """Assembles list of WordTimestamp objects into a formatted SRT subtitle string.
+
+        Words are grouped into phrase-shaped cues: a cue closes at sentence
+        punctuation, or once it reaches a readable width — instead of a hard
+        every-N-words split that chops phrases mid-thought.
+        """
         if not word_timestamps:
             return "1\n00:00:00,000 --> 00:00:03,000\n[Music]\n"
 
+        max_words = 7
+        max_chars = 34
+
+        chunks: List[List[WordTimestamp]] = []
+        current: List[WordTimestamp] = []
+        current_len = 0
+        for w in word_timestamps:
+            word = w.word.strip()
+            if current and (current_len + 1 + len(word) > max_chars or len(current) >= max_words):
+                chunks.append(current)
+                current, current_len = [], 0
+            current.append(w)
+            current_len += (1 if current_len else 0) + len(word)
+            if word and word[-1] in ".!?;:" and len(current) >= 3:
+                chunks.append(current)
+                current, current_len = [], 0
+        if current:
+            # Avoid a dangling one-word cue: merge it into the previous chunk
+            if len(current) == 1 and chunks:
+                chunks[-1].extend(current)
+            else:
+                chunks.append(current)
+
         lines = []
-        # Group words into readable phrases (e.g., max 4 words per subtitle line)
-        phrase_size = 4
-        chunks = [word_timestamps[i:i + phrase_size] for i in range(0, len(word_timestamps), phrase_size)]
-        
         for idx, chunk in enumerate(chunks, 1):
             start = chunk[0].start_time
             end = chunk[-1].end_time
@@ -44,7 +68,7 @@ class WhisperAdapter(SubtitleGenerator):
             end_str = self._format_srt_time(end)
             text = " ".join(w.word for w in chunk)
             lines.append(f"{idx}\n{start_str} --> {end_str}\n{text}\n")
-            
+
         return "\n".join(lines)
 
     async def compile_subtitles(self, request: SubtitleCompilationRequest) -> SubtitleCompilationResponse:

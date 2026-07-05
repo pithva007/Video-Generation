@@ -5,13 +5,17 @@ import { PageWrapper } from "../../components/layout/PageWrapper";
 import { ProjectTable } from "../../components/projects/ProjectTable";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api-client";
+import { useAuth } from "../../lib/auth";
 import { Loader2, FolderOpen, Plus } from "lucide-react";
 import Link from "next/link";
 
 export default function ProjectsPage() {
+  const { activeWorkspace } = useAuth();
   const { data: projects, isLoading, refetch } = useQuery({
-    queryKey: ["projects"],
+    queryKey: ["projects", activeWorkspace?.id],
     queryFn: () => api.projects.list(),
+    // The backend requires an x-workspace-id header; wait until it's loaded
+    enabled: !!activeWorkspace,
   });
 
   return (

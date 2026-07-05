@@ -182,10 +182,18 @@ services:
     environment:
       - NODE_ENV=development
       - NEXT_PUBLIC_API_URL=http://localhost:8000
+      # Server-side route handlers run inside this container, where the
+      # backend is reachable via the compose service name, not localhost.
+      - BACKEND_API_URL=http://backend:8000
+      # Rendered videos are read from this mount by the /api/video route;
+      # keys are prefixed with the backend's ENVIRONMENT value.
+      - STORAGE_ROOT=/app/storage
+      - NEXT_PUBLIC_STORAGE_ENV=development
     volumes:
       - ./frontend:/app
       - /app/node_modules
       - /app/.next
+      - ./storage:/app/storage:ro
     command: npm run dev
     depends_on:
       - backend

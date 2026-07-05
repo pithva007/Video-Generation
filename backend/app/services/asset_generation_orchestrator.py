@@ -59,21 +59,30 @@ class AssetGenerationOrchestrator:
         job = job_repository.get(self.db, clean_job_id)
         project = project_repository.get(self.db, job.project_id)
 
-        # 1. Check for stock asset (stock_licensed confirmed)
-        stock_artifact = self.db.query(ResearchArtifact).filter(
+        # 1. Check for stock assets (stock_licensed confirmed). Scene-linked
+        # artifacts win; otherwise draw from the job-wide pool. Rotate by
+        # scene_index (preferring moving footage over stills) so each scene
+        # gets distinct visuals instead of every scene reusing the first row.
+        scene_stock = self.db.query(ResearchArtifact).filter(
             ResearchArtifact.job_id == job.id,
             ResearchArtifact.scene_id == scene.id,
-            ResearchArtifact.source_type == "stock_licensed"
-        ).first()
+            ResearchArtifact.source_type == "stock_licensed",
+            ResearchArtifact.license_status == "licensed"
+        ).order_by(ResearchArtifact.created_at).all()
 
-        # If not linked to the scene directly, check general stock artifacts matching job
-        if not stock_artifact:
-            stock_artifact = self.db.query(ResearchArtifact).filter(
-                ResearchArtifact.job_id == job.id,
-                ResearchArtifact.source_type == "stock_licensed"
-            ).first()
+        job_stock = scene_stock or self.db.query(ResearchArtifact).filter(
+            ResearchArtifact.job_id == job.id,
+            ResearchArtifact.source_type == "stock_licensed",
+            ResearchArtifact.license_status == "licensed"
+        ).order_by(ResearchArtifact.created_at).all()
 
-        if stock_artifact and stock_artifact.license_status == "licensed" and not settings.FORCE_AI_VIDEO_GENERATION:
+        stock_artifact = None
+        if job_stock:
+            videos = [a for a in job_stock if a.artifact_type.value == "video_clip"]
+            pool = videos or job_stock
+            stock_artifact = pool[(scene.scene_index or 0) % len(pool)]
+
+        if stock_artifact and not settings.FORCE_AI_VIDEO_GENERATION:
             logger.info(f"Scene {scene_id} visual: found stock asset. Skipping AI generation.")
             asset = GeneratedAsset(
                 job_id=job.id,

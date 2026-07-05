@@ -1,0 +1,7 @@
+# Local-only override: host port 6379 is taken by another project's Redis
+# (findyourjob_redis), so expose this project's Redis on 6380 instead.
+# In-network connections (backend/worker -> redis:6379) are unaffected.
+services:
+  redis:
+    ports: !override
+      - "6380:6379"

@@ -11,15 +11,23 @@ export async function GET(req: NextRequest) {
       return new NextResponse("Missing file path parameter", { status: 400 });
     }
 
-    let resolvedPath = filePath;
-    if (filePath.startsWith("file://")) {
-      resolvedPath = filePath.substring(7);
-    } else {
-      // Resolve relative path if not absolute
-      resolvedPath = path.resolve(filePath);
+    // All media lives under the storage mount; resolve keys against it and
+    // refuse anything that escapes the root (directory traversal).
+    const storageRoot = path.resolve(process.env.STORAGE_ROOT || path.join(process.cwd(), "storage"));
+    const storageEnv = process.env.NEXT_PUBLIC_STORAGE_ENV || "development";
+    const key = filePath
+      .replace(/^file:\/\//, "")
+      .replace(/^\/+/, "")
+      .replace(/^storage\//, "")
+      // Older clients hardcoded a "test/" environment segment that never
+      // existed on disk; remap it to the real environment directory.
+      .replace(/^test\//, `${storageEnv}/`);
+    const resolvedPath = path.resolve(storageRoot, key);
+
+    if (resolvedPath !== storageRoot && !resolvedPath.startsWith(storageRoot + path.sep)) {
+      return new NextResponse("Invalid file path", { status: 400 });
     }
 
-    // Safety checks to prevent directory traversal outside workspace
     if (!fs.existsSync(resolvedPath)) {
       return new NextResponse("File Not Found", { status: 404 });
     }

@@ -49,6 +49,8 @@ async def list_jobs(
                 status=job.status.value,
                 progress_percent=progress,
                 error_message=job.error_message,
+                failure_stage=job.failure_stage,
+                failure_reason=job.failure_reason,
                 logs=[JobLogItem.model_validate(log) for log in job.job_logs],
                 created_at=job.created_at
             )
@@ -71,6 +73,8 @@ async def get_job_status(
         status=job.status.value,
         progress_percent=progress,
         error_message=job.error_message,
+        failure_stage=job.failure_stage,
+        failure_reason=job.failure_reason,
         logs=[JobLogItem.model_validate(log) for log in job.job_logs],
         created_at=job.created_at
     )
@@ -91,6 +95,8 @@ async def cancel_job(
         status=job.status.value,
         progress_percent=progress,
         error_message=job.error_message,
+        failure_stage=job.failure_stage,
+        failure_reason=job.failure_reason,
         logs=[JobLogItem.model_validate(log) for log in job.job_logs],
         created_at=job.created_at
     )

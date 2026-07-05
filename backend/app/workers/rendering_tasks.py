@@ -48,7 +48,15 @@ def render_video_composite_task(self, job_id: str, project_id: str) -> Dict[str,
             to_status=JobStatus.COMPLETED,
             reason="Video render and composition pipeline completed successfully."
         )
-        
+
+        # Mark the parent project as rendered so download/listing surfaces
+        # reflect that a final MP4 exists.
+        from backend.app.models.project import Project
+        project = db.query(Project).filter(Project.id == UUID(str(project_id))).first()
+        if project:
+            project.status = "RENDERED"
+            db.commit()
+
         db.close()
         return {"status": "success", "job_id": str(clean_job_id)}
 

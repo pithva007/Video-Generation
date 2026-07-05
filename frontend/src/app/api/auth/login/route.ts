@@ -4,19 +4,14 @@ export async function POST(req: NextRequest) {
   try {
     const { email, password } = await req.json();
     
-    const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-    
-    // FastAPI expects form-data for OAuth2 token login
-    const formData = new URLSearchParams();
-    formData.append("username", email);
-    formData.append("password", password);
+    const backendUrl = process.env.BACKEND_API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-    const response = await fetch(`${backendUrl}/api/v1/auth/token`, {
+    const response = await fetch(`${backendUrl}/api/v1/auth/login`, {
       method: "POST",
       headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
+        "Content-Type": "application/json",
       },
-      body: formData.toString(),
+      body: JSON.stringify({ email, password }),
     });
 
     if (!response.ok) {

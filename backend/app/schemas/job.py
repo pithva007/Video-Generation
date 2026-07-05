@@ -29,6 +29,8 @@ class JobResponse(BaseModel):
     status: str
     progress_percent: int
     error_message: Optional[str] = None
+    failure_stage: Optional[str] = None
+    failure_reason: Optional[str] = None
     logs: List[JobLogItem]
     created_at: datetime
 
