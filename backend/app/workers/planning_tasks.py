@@ -24,14 +24,16 @@ def generate_timeline_plan_task(self, job_id: str, project_id: str) -> Dict[str,
     
     # Resolve imports dynamically to avoid circular import issues
     from backend.app.services.job_state_machine import JobStateMachine
-    from backend.app.providers.groq_llm import GroqLLMProvider
+    from backend.app.api.dependencies import get_llm_provider
     from backend.app.services.planner import PlannerService
 
     state_machine = JobStateMachine(db)
 
     try:
-        # Resolve dependencies
-        llm = GroqLLMProvider()
+        # Use the ordered LLM fallback chain (LLM_PROVIDER_ORDER) so planning
+        # fails over to Gemini when Groq's free tier 429s, instead of hard-
+        # failing the whole job at the planning stage.
+        llm = get_llm_provider()
         planner_service = PlannerService(db, llm)
         
         # Execute the async planning pipeline synchronously

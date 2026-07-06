@@ -190,7 +190,7 @@ def test_generate_timeline_plan_task():
 
     with patch("backend.app.workers.planning_tasks.SessionLocal", return_value=mock_db), \
          patch("backend.app.services.job_state_machine.JobStateMachine", return_value=mock_state_machine), \
-         patch("backend.app.providers.anthropic_llm.AnthropicLLMProvider"), \
+         patch("backend.app.api.dependencies.get_llm_provider", return_value=MagicMock()), \
          patch("backend.app.services.planner.PlannerService", return_value=mock_planner), \
          patch("backend.app.workers.celery_app.run_async_in_thread") as mock_run_async:
          
@@ -211,7 +211,7 @@ def test_generate_timeline_plan_task_failure():
     try:
         with patch("backend.app.workers.planning_tasks.SessionLocal", return_value=mock_db), \
              patch("backend.app.services.job_state_machine.JobStateMachine", return_value=mock_state_machine), \
-             patch("backend.app.providers.anthropic_llm.AnthropicLLMProvider", side_effect=ValueError("llm error")):
+             patch("backend.app.api.dependencies.get_llm_provider", side_effect=ValueError("llm error")):
 
             with pytest.raises(Exception) as exc_info:
                 generate_timeline_plan_task("job-123", "proj-456")
@@ -233,7 +233,7 @@ def test_research_script_task():
 
     with patch("backend.app.workers.research_tasks.SessionLocal", return_value=mock_db), \
          patch("backend.app.services.job_state_machine.JobStateMachine", return_value=mock_state_machine), \
-         patch("backend.app.providers.anthropic_llm.AnthropicLLMProvider"), \
+         patch("backend.app.api.dependencies.get_llm_provider", return_value=MagicMock()), \
          patch("backend.app.providers.tavily_research.TavilyResearchProvider"), \
          patch("backend.app.providers.asset_source.PexelsAssetSourceProvider"), \
          patch("backend.app.services.research_orchestrator.ResearchOrchestrator", return_value=mock_orchestrator), \
@@ -256,7 +256,7 @@ def test_research_script_task_failure():
     try:
         with patch("backend.app.workers.research_tasks.SessionLocal", return_value=mock_db), \
              patch("backend.app.services.job_state_machine.JobStateMachine", return_value=mock_state_machine), \
-             patch("backend.app.providers.anthropic_llm.AnthropicLLMProvider", side_effect=ValueError("llm error")):
+             patch("backend.app.api.dependencies.get_llm_provider", side_effect=ValueError("llm error")):
 
             with pytest.raises(Exception) as exc_info:
                 research_script_task("job-123", "proj-456")

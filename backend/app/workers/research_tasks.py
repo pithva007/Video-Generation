@@ -25,16 +25,17 @@ def research_script_task(self, job_id: str, project_id: str) -> Dict[str, Any]:
     
     # Resolve imports dynamically to avoid circular import issues
     from backend.app.services.job_state_machine import JobStateMachine
-    from backend.app.providers.anthropic_llm import AnthropicLLMProvider
+    from backend.app.api.dependencies import get_llm_provider
     from backend.app.providers.tavily_research import TavilyResearchProvider
     from backend.app.providers.asset_source import PexelsAssetSourceProvider
     from backend.app.services.research_orchestrator import ResearchOrchestrator
-    
+
     state_machine = JobStateMachine(db)
-    
+
     try:
-        # Resolve providers
-        llm = AnthropicLLMProvider()
+        # Ordered LLM fallback chain (LLM_PROVIDER_ORDER) so research fails
+        # over to Gemini when Groq 429s rather than dropping to stub facts.
+        llm = get_llm_provider()
         research = TavilyResearchProvider()
         asset_source = PexelsAssetSourceProvider()
         
