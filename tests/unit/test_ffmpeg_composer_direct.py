@@ -95,26 +95,34 @@ def test_mix_voiceover_on_video():
         args = mock_run_cmd.call_args[0][0]
         assert "-shortest" in args
 
-def test_concatenate_scenes():
+def test_concatenate_scenes(tmp_path):
     composer = FFmpegComposer()
+    out_path = str(tmp_path / "out.mp4")
     # Empty scenes raises RenderError
     with pytest.raises(RenderError):
-        composer.concatenate_scenes([], "out.mp4")
+        composer.concatenate_scenes([], out_path)
 
     # One scene calls copy directly
     with patch.object(composer, "_run_cmd") as mock_run_cmd:
-        composer.concatenate_scenes(["scene1.mp4"], "out.mp4")
+        composer.concatenate_scenes(["scene1.mp4"], out_path)
         mock_run_cmd.assert_called_once()
         args = mock_run_cmd.call_args[0][0]
         assert "copy" in args
 
-    # Multiple scenes concatenates
+    # Multiple scenes use the concat DEMUXER with stream copy (not the concat
+    # filter — a filter-graph re-encode of N decoders was OOM-killed at scale).
     with patch.object(composer, "_run_cmd") as mock_run_cmd:
-        composer.concatenate_scenes(["scene1.mp4", "scene2.mp4"], "out.mp4")
+        composer.concatenate_scenes(["scene1.mp4", "scene2.mp4"], out_path)
         mock_run_cmd.assert_called_once()
         args = mock_run_cmd.call_args[0][0]
-        assert "-filter_complex" in args
-        assert "concat=n=2" in args[args.index("-filter_complex") + 1]
+        assert "-f" in args and args[args.index("-f") + 1] == "concat"
+        assert "-safe" in args
+        assert "-c" in args and args[args.index("-c") + 1] == "copy"
+        # The scene list file is written next to the output, one entry per scene
+        concat_list = tmp_path / "concat_list.txt"
+        assert concat_list.exists()
+        listed = concat_list.read_text().strip().splitlines()
+        assert listed == ["file 'scene1.mp4'", "file 'scene2.mp4'"]
 
 def test_mix_background_music():
     composer = FFmpegComposer()

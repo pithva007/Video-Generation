@@ -61,7 +61,7 @@ async def test_orchestrator_stock_asset_skip(db_session: Session):
     job = Job(id=job_id, project_id=project_id, workspace_id=workspace_id, status=JobStatus.PLANNING_COMPLETE)
     project = Project(id=project_id, user_id=job_id, workspace_id=workspace_id, title="Title", script="Script.", duration=10.0, aspect_ratio="9:16", style="cinematic")
     scene = Scene(id=scene_id, project_id=project_id, job_id=job_id, scene_index=0, duration_seconds=5.0)
-    
+
     # Stock artifact already confirmed for this scene
     artifact = ResearchArtifact(
         id=UUID("038f9d0c-a33f-7e04-8b65-68a529e71dfa"),
@@ -72,7 +72,7 @@ async def test_orchestrator_stock_asset_skip(db_session: Session):
         source_type=SourceType.STOCK_LICENSED,
         license_status=LicenseStatus.LICENSED
     )
-    
+
     db_session.add(job)
     db_session.add(project)
     db_session.add(scene)
@@ -80,7 +80,12 @@ async def test_orchestrator_stock_asset_skip(db_session: Session):
     db_session.commit()
 
     orchestrator = AssetGenerationOrchestrator(db_session)
-    asset = await orchestrator.generate_scene_visual(str(job_id), str(scene_id))
+    # The stock short-circuit only fires when FORCE_AI_VIDEO_GENERATION is off;
+    # pin it explicitly so the test doesn't inherit the developer's .env (where
+    # it is deliberately ON) and fall through to live AI provider calls.
+    from backend.app.core.config import settings as app_settings
+    with patch.object(app_settings, "FORCE_AI_VIDEO_GENERATION", False):
+        asset = await orchestrator.generate_scene_visual(str(job_id), str(scene_id))
 
     # Assert visual generation was skipped and marked generator=stock
     assert asset.generator_name == "stock"
@@ -90,13 +95,17 @@ async def test_orchestrator_stock_asset_skip(db_session: Session):
 
 
 @pytest.mark.asyncio
-@patch("backend.app.providers.flux_adapter.FLUXAdapter.generate_image")
-@patch("backend.app.providers.wan_adapter.WanAdapter.generate_video")
-@patch("backend.app.providers.ltx_adapter.LTXAdapter.generate_video")
+@patch("backend.app.providers.kenburns_adapter.KenBurnsAdapter.generate_video")
 @patch("backend.app.providers.cogvideox_adapter.CogVideoXAdapter.generate_video")
+@patch("backend.app.providers.ltx_adapter.LTXAdapter.generate_video")
+@patch("backend.app.providers.wan_adapter.WanAdapter.generate_video")
+@patch("backend.app.providers.hf_space_video.HFSpaceVideoProvider.generate_video")
+@patch("backend.app.services.consistency.generate_consistent_image")
 async def test_orchestrator_video_generation_fallback(
-    mock_cogvideox, mock_ltx, mock_wan, mock_flux, db_session: Session
+    mock_consistent_image, mock_hf, mock_wan, mock_ltx, mock_cogvideox, mock_kenburns, db_session: Session
 ):
+    """Every AI video provider fails → Ken Burns (the universal final fallback)
+    animates the consistency-chain still, and the pipeline never dies."""
     job_id = UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfa")
     project_id = UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfb")
     scene_id = UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfc")
@@ -110,28 +119,48 @@ async def test_orchestrator_video_generation_fallback(
     db_session.add(scene)
     db_session.commit()
 
-    # Configure Mocks
-    # Flux image succeeds
-    mock_flux.return_value = ImageGenerationResponse(image_url="http://s3/img.png", generation_id="1", seed=1, latency_seconds=0.1)
-    
-    # 1. Wan fails with AdapterUnavailableError
+    # Consistency chain produces the scene still via pollinations (free).
+    mock_consistent_image.return_value = ("development/img/scene_0.png", "pollinations")
+
+    # Every AI video provider in the legacy/t2v chain fails...
+    mock_hf.side_effect = ExternalServiceError("ZeroGPU quota exhausted.")
     mock_wan.side_effect = AdapterUnavailableError("Wan API not configured.")
-    # 2. LTX succeeds!
-    mock_ltx.return_value = VideoGenerationResponse(video_url="https://s3/ltx_clip.mp4", generation_id="2", seed=2, duration_seconds=5.0, latency_seconds=0.5)
+    mock_ltx.side_effect = AdapterUnavailableError("LTX API not configured.")
+    mock_cogvideox.side_effect = AdapterUnavailableError("CogVideoX API not configured.")
+    # ...so Ken Burns animates the still as the guaranteed last resort.
+    mock_kenburns.return_value = VideoGenerationResponse(
+        video_url="development/video/scene_0.mp4", generation_id="kb", seed=1, duration_seconds=5.0, latency_seconds=0.5
+    )
 
+    from backend.app.core.config import settings as app_settings
     orchestrator = AssetGenerationOrchestrator(db_session)
-    asset = await orchestrator.generate_scene_visual(str(job_id), str(scene_id))
+    with patch.object(app_settings, "VIDEO_PROVIDER", "hf_space"):
+        asset = await orchestrator.generate_scene_visual(str(job_id), str(scene_id))
 
-    # Assert fallback chain tried LTX and succeeded
-    assert asset.generator_name == "ltx"
-    assert asset.storage_path == "https://s3/ltx_clip.mp4"
+    # Assert the chain fell all the way through to Ken Burns
+    assert asset.generator_name == "kenburns"
+    assert asset.storage_path == "development/video/scene_0.mp4"
     assert asset.status == AssetStatus.GENERATED
+    assert float(asset.generation_cost) == 0.0
+    mock_hf.assert_awaited_once()
+    mock_kenburns.assert_awaited_once()
+    # Ken Burns received the consistent still as its source frame
+    kb_request = mock_kenburns.await_args.args[0]
+    assert kb_request.image_url == "development/img/scene_0.png"
 
-    # Assert cost ledger contains both image_gen and ltx/video_gen entries
+    # The still is registered with its REAL free generator and zero cost
+    image_asset = db_session.query(GeneratedAsset).filter_by(job_id=job_id, asset_type=AssetType.IMAGE).first()
+    assert image_asset is not None
+    assert image_asset.generator_name == "pollinations"
+    assert float(image_asset.generation_cost) == 0.0
+
+    # Cost ledger: image_gen (0.0, free provider) then video_gen (0.0, kenburns)
     ledgers = db_session.query(CostLedger).filter_by(job_id=job_id).all()
     assert len(ledgers) == 2
     assert ledgers[0].stage == CostStage.IMAGE_GEN
+    assert float(ledgers[0].actual_cost) == 0.0
     assert ledgers[1].stage == CostStage.video_gen
+    assert float(ledgers[1].actual_cost) == 0.0
 
 
 @pytest.mark.asyncio

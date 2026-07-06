@@ -111,6 +111,8 @@ class TestJobsGet:
             mock_job.project_id = job.project_id
             mock_job.status.value = "queued"
             mock_job.error_message = None
+            mock_job.failure_stage = None
+            mock_job.failure_reason = None
             mock_job.job_logs = []
             mock_job.created_at = job.created_at
             mock_get.return_value = mock_job
@@ -153,6 +155,8 @@ class TestJobsCancel:
             mock_job.project_id = job.project_id
             mock_job.status.value = "cancelled"
             mock_job.error_message = None
+            mock_job.failure_stage = None
+            mock_job.failure_reason = None
             mock_job.job_logs = []
             mock_job.created_at = job.created_at
             mock_cancel.return_value = mock_job

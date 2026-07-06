@@ -1,6 +1,7 @@
 import pytest
 import json
 import time
+from io import BytesIO
 from unittest.mock import MagicMock, AsyncMock, patch
 from uuid import uuid4, UUID
 from decimal import Decimal
@@ -32,10 +33,11 @@ async def test_generate_and_distribute_images_success(db_session: Session):
     ]
     mock_redis.get.return_value = json.dumps(queue_data)
     
-    # Mock Storage provider
-    mock_storage = MagicMock()
-    mock_storage.download_asset = AsyncMock(return_value=b"fake_image_bytes")
-    mock_storage.upload_asset = AsyncMock()
+    # Mock Storage provider — batch_tasks goes through the store_bytes/
+    # fetch_bytes compat shims, which use upload/download on a raw provider.
+    mock_storage = MagicMock(spec=["upload", "download"])
+    mock_storage.download = AsyncMock(return_value=BytesIO(b"fake_image_bytes"))
+    mock_storage.upload = AsyncMock(return_value="file://stored.png")
     
     # Mock FLUXAdapter
     mock_flux = MagicMock()
@@ -53,11 +55,11 @@ async def test_generate_and_distribute_images_success(db_session: Session):
     mock_redis.setex.assert_called_with(f"batch:image:result:{prompt_hash}", 3600, target_path)
     mock_redis.delete.assert_any_call(f"batch:image:queue:{prompt_hash}")
     
-    # Verify CostLedger entry in DB
+    # Verify CostLedger entry in DB — self-hosted FLUX batch images are free
     ledger = db_session.query(CostLedger).filter_by(job_id=job_id).first()
     assert ledger is not None
     assert ledger.stage == CostStage.IMAGE_GEN
-    assert ledger.actual_cost == Decimal("0.0300")
+    assert ledger.actual_cost == Decimal("0.0000")
 
 @pytest.mark.asyncio
 async def test_generate_and_distribute_images_no_lock():
@@ -282,21 +284,25 @@ async def test_prewarm_assets(db_session: Session):
     db_session.add(art)
     db_session.commit()
     
+    # _prewarm_assets talks to a raw StorageProvider: upload() + generate_url(),
+    # both awaited — so both must be AsyncMocks (a MagicMock return can't be
+    # awaited and silently drops the artifact into the error branch).
     mock_storage = MagicMock()
-    mock_storage.upload_asset = AsyncMock()
+    mock_storage.upload = AsyncMock(return_value="file://storage/prewarmed.png")
     mock_storage.generate_url = AsyncMock(return_value="https://s3/prewarmed.png")
-    
+
     # Mock httpx response
     mock_response = MagicMock(status_code=200, content=b"image_content")
-    
+
     with patch("backend.app.workers.research_tasks.SessionLocal", return_value=db_session), \
          patch("backend.app.workers.research_tasks.get_storage_provider", return_value=mock_storage), \
-         patch("httpx.AsyncClient.get", return_value=mock_response):
-         
+         patch("httpx.AsyncClient.get", new=AsyncMock(return_value=mock_response)):
+
         await _prewarm_assets(str(job_id))
-        
+
     db_session.refresh(art)
     assert art.source_url == "https://s3/prewarmed.png"
+    mock_storage.upload.assert_awaited_once()
 
 # 13. Test prewarm_stock_assets_task call
 def test_prewarm_stock_assets_task():

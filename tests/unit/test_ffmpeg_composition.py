@@ -13,16 +13,27 @@ from backend.app.services.ffmpeg_composer import FFmpegComposer
 @pytest.fixture
 def mock_storage():
     storage = MagicMock()
-    storage.upload = AsyncMock(return_value="https://s3.bucket/output/final.mp4")
+    # Echo the storage key back (as LocalStorageProvider does) instead of an
+    # https:// URL — the orchestrator fetches the uploaded SRT back to disk,
+    # and an http-shaped URL would send that fetch through a live HTTP client.
+    storage.upload = AsyncMock(side_effect=lambda path, data, content_type: f"stored/{path}")
     storage.download = AsyncMock(return_value=MagicMock(getvalue=lambda: b"fake_media_bytes"))
     return storage
+
+
+VOICE_DURATION_S = 5.0
+# render_orchestrator paces each scene at voice duration + a 0.35s breath
+SCENE_BREATH_S = 0.35
 
 
 @pytest.fixture
 def mock_composer():
     composer = MagicMock()
     composer.has_audio_stream.return_value = True
-    
+    # probe_duration must return a real float: the orchestrator compares it to
+    # 0.0 and paces the scene timeline (and the render cost ledger) with it.
+    composer.probe_duration.return_value = VOICE_DURATION_S
+
     # Simulate FFmpeg output file creation when running commands
     def fake_cmd_execution(*args, **kwargs):
         output_path = kwargs.get("output_path")
@@ -35,8 +46,9 @@ def mock_composer():
         if output_path:
             with open(output_path, "w") as f:
                 f.write("fake_mp4_contents")
-            
+
     composer.scale_and_pad_video.side_effect = fake_cmd_execution
+    composer.fit_video_to_duration.side_effect = fake_cmd_execution
     composer.mix_voiceover_on_video.side_effect = fake_cmd_execution
     composer.concatenate_scenes.side_effect = fake_cmd_execution
     composer.mix_background_music.side_effect = fake_cmd_execution
@@ -87,18 +99,18 @@ async def test_render_pipeline_happy_path(
     # Verify final MP4 is registered
     assert final_asset.generator_name == "ffmpeg"
     assert final_asset.asset_type == AssetType.VIDEO_CLIP
-    assert final_asset.storage_path == "https://s3.bucket/output/final.mp4"
+    assert final_asset.storage_path.endswith(f"{job_id}/output/final.mp4")
 
     # Verify subtitle track is compiled and registered
     sub_asset = db_session.query(GeneratedAsset).filter_by(job_id=job_id, asset_type=AssetType.SUBTITLE_FILE).first()
     assert sub_asset is not None
     assert sub_asset.generator_name == "whisper"
 
-    # Verify CostLedger entry for render stage
+    # Verify CostLedger entry for render stage: timeline = voice + breath, ×1.5 gpu-s
     ledger = db_session.query(CostLedger).filter_by(job_id=job_id, stage=CostStage.RENDER).first()
     assert ledger is not None
     assert ledger.unit == "gpu_seconds"
-    assert float(ledger.estimated_cost) == 5.0 * 1.5
+    assert float(ledger.estimated_cost) == pytest.approx((VOICE_DURATION_S + SCENE_BREATH_S) * 1.5)
 
 
 @pytest.mark.asyncio
@@ -129,6 +141,7 @@ async def test_render_pipeline_failure_and_cleanup(
 
     # Fail FFmpeg during scaling to trigger RenderError
     failing_composer = MagicMock()
+    failing_composer.probe_duration.return_value = VOICE_DURATION_S
     failing_composer.scale_and_pad_video.side_effect = RenderError("FFmpeg process crashed", details={"stderr": "out of memory"})
 
     orchestrator = RenderOrchestrator(db_session)
@@ -171,6 +184,7 @@ def test_celery_rendering_task_failure_propagation(
 
     # Fail FFmpeg during scaling in the Celery worker task run
     failing_composer = MagicMock()
+    failing_composer.probe_duration.return_value = VOICE_DURATION_S
     failing_composer.scale_and_pad_video.side_effect = RenderError("FFmpeg failed", details={"stderr": "invalid codec"})
 
     # Patch composer instantiations inside the orchestrator
