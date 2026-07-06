@@ -201,7 +201,8 @@ class AssetGenerationOrchestrator:
                     duration_seconds=scene.duration_seconds or 3.0,
                     seed=seed,
                     image_url=(generated_image or None),
-                    storage_path=video_path
+                    storage_path=video_path,
+                    scene_index=scene.scene_index
                 ))
 
                 # Log cost
@@ -351,21 +352,35 @@ class AssetGenerationOrchestrator:
         from backend.app.api.dependencies import get_storage_provider
         storage = get_storage_provider()
 
-        audiocraft = AudioCraftAdapter(storage)
         music_path = f"{settings.ENVIRONMENT}/{clean_job_id}/generating_assets/music/bg_track.mp3"
 
         prompt = f"Upbeat corporate electronic background music, style {project.style}"
 
+        # MUSIC_PROVIDER=local_library picks a user-supplied CC0 track from
+        # assets/music (deterministic per kit seed); anything else keeps the
+        # AudioCraft-or-silent behavior. Every branch degrades to the silent
+        # fallback — a missing bed must never fail the job.
+        if settings.MUSIC_PROVIDER == "local_library":
+            from backend.app.providers.local_music import LocalMusicLibraryAdapter
+            provider, provider_name, provider_cost = LocalMusicLibraryAdapter(storage), "local_library", Decimal("0.0000")
+        else:
+            provider, provider_name, provider_cost = AudioCraftAdapter(storage), "audiocraft", Decimal("0.0500")
+
+        from backend.app.services.consistency import load_identity_kit
+        kit = load_identity_kit(self.db, project)
+
         try:
             try:
-                logger.info(f"Generating backing music track for job {job_id}...")
-                music_res = await audiocraft.generate_music(MusicGenerationRequest(
+                logger.info(f"Generating backing music track for job {job_id} via {provider_name}...")
+                music_res = await provider.generate_music(MusicGenerationRequest(
                     prompt=prompt,
                     duration_seconds=project.duration,
-                    storage_path=music_path
+                    storage_path=music_path,
+                    style=project.style or "",
+                    seed=(kit.seed if kit else -1),
                 ))
-                generator_name = "audiocraft"
-                cost = Decimal("0.0500")
+                generator_name = provider_name
+                cost = provider_cost
             except AdapterUnavailableError:
                 logger.warning(f"No music provider configured for job {job_id}; falling back to a silent backing track.")
                 silent_bytes = await self._generate_silent_track_bytes(project.duration)

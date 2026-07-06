@@ -186,14 +186,30 @@ class FFmpegComposer:
         ]
         self._run_cmd(cmd, f"Concatenate {len(scene_paths)} scenes")
 
-    def mix_background_music(self, video_path: str, music_path: str, output_path: str, db_level: float = -18.0) -> None:
-        """Mixes background music track under the concatenated video track at the specified volume."""
-        # Convert dB to linear volume factor: factor = 10^(dB/20)
+    def mix_background_music(self, video_path: str, music_path: str, output_path: str, db_level: float = -14.0) -> None:
+        """Ducks background music under the narration and mixes to one track.
+
+        The voice (the video's existing audio) drives a sidechain compressor
+        over the music, so the bed audibly dips whenever narration plays and
+        swells back in pauses — instead of a fixed-volume bed fighting the
+        voice. The final mix is loudness-normalized toward -14 LUFS
+        integrated (the short-form platform target). Works identically when
+        the "music" is the silent fallback track: compressing and mixing
+        silence is a no-op and loudnorm still levels the voice.
+        """
+        # Music pre-gain before ducking: factor = 10^(dB/20)
         volume_factor = round(math.pow(10.0, db_level / 20.0), 4)
-        
-        # Loop music indefinitely (-stream_loop -1), mix with amix mapping duration to the video length (first input)
-        filter_graph = f"[1:a]volume={volume_factor}[bg];[0:a][bg]amix=inputs=2:duration=first[a]"
-        
+
+        filter_graph = (
+            # music bed at pre-gain, stereo, so amix/sidechain see stable layouts
+            f"[1:a]volume={volume_factor},aformat=channel_layouts=stereo[bg];"
+            "[0:a]aformat=channel_layouts=stereo,asplit=2[voice][sc];"
+            # voice keys the compressor: fast 20ms grab, 300ms release
+            "[bg][sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300[ducked];"
+            "[voice][ducked]amix=inputs=2:duration=first:dropout_transition=0,"
+            "loudnorm=I=-14:TP=-1.5:LRA=11[a]"
+        )
+
         cmd = [
             self.ffmpeg_path, "-y",
             "-i", video_path,
@@ -206,70 +222,98 @@ class FFmpegComposer:
             "-c:a", "aac",
             output_path
         ]
-        self._run_cmd(cmd, f"Mix background music at {db_level} dB (factor {volume_factor})")
+        self._run_cmd(cmd, f"Duck music under voice at {db_level} dB pre-gain, loudnorm to -14 LUFS")
 
-    def burn_subtitles_and_encode(
-        self,
-        video_path: str,
-        srt_path: str,
-        output_path: str,
-        bitrate_kbps: int = 4000,
-        title: Optional[str] = None
+    def concatenate_with_crossfade(
+        self, scene_paths: List[str], output_path: str, fade_duration: float = 0.25
     ) -> None:
-        """Burns SRT subtitle track (and an optional fading title card) into video and performs final H.264 encode."""
-        # To avoid escaping complex paths with colons/spaces in the subtitles filter,
-        # we change working directories or use relative paths.
-        # For reliability, we copy srt file locally or reference it directly.
-        # Since we run inside a temp directory, we can use a relative file reference.
-        srt_filename = os.path.basename(srt_path)
-        srt_dir = os.path.dirname(srt_path)
+        """Joins scenes with xfade video + acrossfade audio transitions.
 
-        filters = []
+        This is a filter-graph re-encode of all inputs at once, so it is only
+        attempted for small scene counts (the demuxer concat stays the OOM-safe
+        path — see concatenate_scenes); callers must be ready to fall back on
+        RenderError. Offset math: scene i starts at sum(previous durations)
+        minus the accumulated overlap i*fade.
+        """
+        if len(scene_paths) < 2:
+            raise RenderError("Crossfade concat needs at least two scenes.")
 
-        if title:
-            # drawtext reads the title from a file so no filter-graph escaping
-            # of user-provided text is needed. Wrap long titles so the overlay
-            # never runs off the frame edges.
-            wrapped_lines: List[str] = []
-            line = ""
-            for word in title.strip().split():
-                if line and len(line) + 1 + len(word) > 18:
-                    wrapped_lines.append(line)
-                    line = word
-                else:
-                    line = f"{line} {word}".strip()
-            if line:
-                wrapped_lines.append(line)
+        durations = [self.probe_duration(p) for p in scene_paths]
+        if any(d <= fade_duration * 2 for d in durations):
+            raise RenderError("A scene is too short to crossfade; use plain concat.")
 
-            title_txt_path = os.path.join(srt_dir, "title_overlay.txt")
-            with open(title_txt_path, "w", encoding="utf-8") as tf:
-                tf.write("\n".join(wrapped_lines))
-            # Only pin a fontfile when it exists on this system (Debian worker
-            # image); elsewhere let fontconfig resolve a default, otherwise
-            # drawtext hard-fails the whole render over a cosmetic overlay.
-            font_file = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-            font_arg = f":fontfile={font_file}" if os.path.exists(font_file) else ""
-            fade = "if(lt(t\\,0.4)\\,t/0.4\\,if(lt(t\\,3.2)\\,1\\,max(0\\,(3.8-t)/0.6)))"
-            filters.append(
-                "drawtext=textfile=title_overlay.txt"
-                f"{font_arg}"
-                ":fontcolor=white"
-                ":fontsize=(w/16)"
-                ":line_spacing=10"
-                ":text_align=center"
-                ":box=1:boxcolor=black@0.45:boxborderw=22"
-                ":x=(w-text_w)/2:y=h*0.12"
-                f":alpha={fade}"
+        inputs: List[str] = []
+        for path in scene_paths:
+            inputs += ["-i", path]
+
+        parts: List[str] = []
+        v_prev, a_prev = "[0:v]", "[0:a]"
+        offset = 0.0
+        for i in range(1, len(scene_paths)):
+            offset += durations[i - 1] - fade_duration
+            v_out = f"[v{i}]" if i < len(scene_paths) - 1 else "[v]"
+            a_out = f"[a{i}]" if i < len(scene_paths) - 1 else "[a]"
+            parts.append(
+                f"{v_prev}[{i}:v]xfade=transition=fade:duration={fade_duration}:offset={offset:.3f}{v_out}"
             )
+            parts.append(f"{a_prev}[{i}:a]acrossfade=d={fade_duration}{a_out}")
+            v_prev, a_prev = v_out, a_out
 
-        # Readable lower-third subtitles: bold, outlined, lifted off the bottom edge
-        sub_style = (
-            "FontName=DejaVu Sans,Bold=1,Fontsize=15,PrimaryColour=&H00FFFFFF,"
-            "OutlineColour=&HB0000000,BorderStyle=1,Outline=2,Shadow=0,MarginV=36,Alignment=2"
+        cmd = [
+            self.ffmpeg_path, "-y",
+            *inputs,
+            "-filter_complex", ";".join(parts),
+            "-map", "[v]",
+            "-map", "[a]",
+            "-c:v", "libx264",
+            "-pix_fmt", "yuv420p",
+            "-c:a", "aac",
+            output_path
+        ]
+        self._run_cmd(cmd, f"Crossfade-concatenate {len(scene_paths)} scenes ({fade_duration}s)")
+
+    def _title_overlay_filter(self, title: str, work_dir: str) -> str:
+        """Builds the fading drawtext title-card filter (text read from a file
+        so no filter-graph escaping of user-provided text is needed)."""
+        # Wrap long titles so the overlay never runs off the frame edges.
+        wrapped_lines: List[str] = []
+        line = ""
+        for word in title.strip().split():
+            if line and len(line) + 1 + len(word) > 18:
+                wrapped_lines.append(line)
+                line = word
+            else:
+                line = f"{line} {word}".strip()
+        if line:
+            wrapped_lines.append(line)
+
+        title_txt_path = os.path.join(work_dir, "title_overlay.txt")
+        with open(title_txt_path, "w", encoding="utf-8") as tf:
+            tf.write("\n".join(wrapped_lines))
+        # Only pin a fontfile when it exists on this system (Debian worker
+        # image); elsewhere let fontconfig resolve a default, otherwise
+        # drawtext hard-fails the whole render over a cosmetic overlay.
+        font_file = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+        font_arg = f":fontfile={font_file}" if os.path.exists(font_file) else ""
+        fade = "if(lt(t\\,0.4)\\,t/0.4\\,if(lt(t\\,3.2)\\,1\\,max(0\\,(3.8-t)/0.6)))"
+        return (
+            "drawtext=textfile=title_overlay.txt"
+            f"{font_arg}"
+            ":fontcolor=white"
+            ":fontsize=(w/16)"
+            ":line_spacing=10"
+            ":text_align=center"
+            ":box=1:boxcolor=black@0.45:boxborderw=22"
+            ":x=(w-text_w)/2:y=h*0.12"
+            f":alpha={fade}"
         )
-        filters.append(f"subtitles={srt_filename}:force_style='{sub_style}'")
 
-        # Run FFmpeg in the directory where the SRT lives
+    def _encode_with_filters(
+        self, video_path: str, filters: List[str], output_path: str,
+        bitrate_kbps: int, work_dir: str
+    ) -> None:
+        """Final H.264 encode with the given -vf chain, run from work_dir so
+        subtitle filters can use relative filenames (no colon/space escaping)."""
         cmd = [
             self.ffmpeg_path, "-y",
             "-i", video_path,
@@ -281,15 +325,14 @@ class FFmpegComposer:
             "-b:a", "192k",
             output_path
         ]
-        
-        logger.debug(f"Executing burn subtitles in cwd={srt_dir}")
+        logger.debug(f"Executing final encode in cwd={work_dir}")
         try:
             res = subprocess.run(
                 cmd,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
-                cwd=srt_dir,
+                cwd=work_dir,
                 check=False
             )
             if res.returncode != 0:
@@ -303,3 +346,54 @@ class FFmpegComposer:
                 raise e
             logger.error(f"Failed to burn subtitles: {e}")
             raise RenderError(f"System error during subtitle burn: {str(e)}")
+
+    def burn_subtitles_and_encode(
+        self,
+        video_path: str,
+        srt_path: str,
+        output_path: str,
+        bitrate_kbps: int = 4000,
+        title: Optional[str] = None
+    ) -> None:
+        """Burns SRT subtitle track (and an optional fading title card) into video and performs final H.264 encode."""
+        srt_filename = os.path.basename(srt_path)
+        srt_dir = os.path.dirname(srt_path)
+
+        filters = []
+        if title:
+            filters.append(self._title_overlay_filter(title, srt_dir))
+
+        # Readable lower-third subtitles: bold, outlined, lifted off the bottom edge
+        sub_style = (
+            "FontName=DejaVu Sans,Bold=1,Fontsize=15,PrimaryColour=&H00FFFFFF,"
+            "OutlineColour=&HB0000000,BorderStyle=1,Outline=2,Shadow=0,MarginV=36,Alignment=2"
+        )
+        filters.append(f"subtitles={srt_filename}:force_style='{sub_style}'")
+        self._encode_with_filters(video_path, filters, output_path, bitrate_kbps, srt_dir)
+
+    def burn_ass_captions_and_encode(
+        self,
+        video_path: str,
+        ass_path: str,
+        output_path: str,
+        fonts_dir: Optional[str] = None,
+        bitrate_kbps: int = 4000,
+        title: Optional[str] = None
+    ) -> None:
+        """Burns word-level animated ASS captions (Phase C) and performs the
+        final H.264 encode. Styling/positioning live inside the .ass document;
+        fonts_dir points libass at the bundled display font so the render
+        doesn't depend on system-installed fonts.
+        """
+        ass_filename = os.path.basename(ass_path)
+        work_dir = os.path.dirname(ass_path)
+
+        filters = []
+        if title:
+            filters.append(self._title_overlay_filter(title, work_dir))
+
+        sub_filter = f"subtitles={ass_filename}"
+        if fonts_dir and os.path.isdir(fonts_dir):
+            sub_filter += f":fontsdir={fonts_dir}"
+        filters.append(sub_filter)
+        self._encode_with_filters(video_path, filters, output_path, bitrate_kbps, work_dir)

@@ -103,11 +103,39 @@ class Settings(BaseSettings):
     IMAGE_PROVIDER: str = "auto"  # auto, gemini, fal, flux, pollinations
     POLLINATIONS_ENABLED: bool = True  # free keyless open-weight image API (last resort in chain)
     POLLINATIONS_IMAGE_MODEL: str = "flux"
+    # The anonymous tier allows roughly one generation every few seconds per
+    # IP; parallel scene fan-out must queue behind a shared Redis cooldown or
+    # every concurrent request 429s. 0 disables the gate (unit tests).
+    POLLINATIONS_MIN_INTERVAL_SECONDS: float = 8.0
     ELEVENLABS_VOICE_ID: str = "21m00Tcm4TlvDq8ikWAM"  # stock voice; replace only with voices you own/licensed
     ELEVENLABS_MODEL: str = "eleven_multilingual_v2"
     DEFAULT_VOICE_ID: str = "standard_male"
     CAMPAIGN_DISPATCH_SPACING_SECONDS: int = 2
     CAMPAIGN_MAX_VARIATIONS: int = 100
+
+    # --- Engagement Upgrade (Phase C) ---
+    # Word-level animated captions burned at render time from the pipeline's
+    # word timestamps. "minimal" keeps the legacy SRT lower-thirds.
+    CAPTIONS_ENABLED: bool = True
+    CAPTION_STYLE: str = "pop"  # pop, karaoke, minimal
+    CAPTION_UPPERCASE: bool = True
+    CAPTION_ACTIVE_COLOR: str = "&H0000D7FF&"  # ASS &HAABBGGRR& — gold active word
+    CAPTION_FONT: str = "Anton"  # bundled at assets/fonts (OFL licensed)
+    CAPTION_FONTS_DIR: str = "/workspace/assets/fonts"
+
+    # Render polish (Task 3)
+    TRANSITION_STYLE: str = "crossfade"  # crossfade, cut
+    KENBURNS_GRAIN: bool = False  # subtle film-grain pass on Ken Burns clips
+
+    # Music bed (Task 5) — "silent" keeps today's silent-track fallback;
+    # "local_library" picks deterministically from assets/music/{style}/*.mp3
+    MUSIC_PROVIDER: str = "silent"
+    MUSIC_LIBRARY_DIR: str = "/workspace/assets/music"
+
+    # Gemini free-tier TEXT model (Task 4) — image quota is zero, text is fine
+    GEMINI_TEXT_MODEL: str = "gemini-2.0-flash"
+    # Ordered LLM fallback chain; each entry must have its key configured
+    LLM_PROVIDER_ORDER: str = "groq,gemini"
 
     # Logging
     LOG_LEVEL: str = "INFO"

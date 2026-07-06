@@ -11,6 +11,7 @@ class VideoGenerationRequest(BaseModel):
     seed: int = -1
     storage_path: Optional[str] = None
     image_url: Optional[str] = None  # source frame for image-to-video / Ken Burns lanes
+    scene_index: Optional[int] = None  # position in the timeline; lets motion adapters vary per scene
 
 class VideoGenerationResponse(BaseModel):
     video_url: str  # S3 URL of the generated video segment

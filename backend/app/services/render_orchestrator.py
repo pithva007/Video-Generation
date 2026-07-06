@@ -106,7 +106,7 @@ class RenderOrchestrator:
             
             # Step A: Process scene-by-scene visual + audio mixing
             scene_mixed_paths = []
-            global_word_timestamps = []
+            scene_word_specs = []  # (narration_text, voice_duration, scene_duration)
             timeline_offset = 0.0
 
             for idx, scene in enumerate(scenes):
@@ -164,23 +164,44 @@ class RenderOrchestrator:
                 # Mix voiceover onto scaled scene video clip
                 self.composer.mix_voiceover_on_video(local_fitted, local_voice, local_mixed)
                 scene_mixed_paths.append(local_mixed)
+                scene_word_specs.append((scene.narration_text or "", voice_duration, scene_duration))
+                timeline_offset += scene_duration
 
-                # Reconstruct/map word timestamps aligned with the timeline offset
-                words = (scene.narration_text or "").split()
+            # Step B: Concatenate scene clips — crossfade transitions when
+            # enabled and safe (small scene counts only; the demuxer concat is
+            # the OOM-proof path), falling back to the plain cut on any error.
+            concat_path = os.path.join(temp_dir, "concat.mp4")
+            fade_used = 0.0
+            if (
+                settings.TRANSITION_STYLE == "crossfade"
+                and 2 <= len(scene_mixed_paths) <= 8
+            ):
+                try:
+                    self.composer.concatenate_with_crossfade(scene_mixed_paths, concat_path, fade_duration=0.25)
+                    fade_used = 0.25
+                except RenderError as fade_exc:
+                    logger.warning(f"Crossfade concat failed ({fade_exc}); falling back to cut transitions.")
+            if fade_used == 0.0:
+                self.composer.concatenate_scenes(scene_mixed_paths, concat_path)
+
+            # Map word timestamps onto the final timeline. Each crossfade
+            # overlaps the scenes by fade_used seconds, so scene i starts at
+            # sum(previous durations) - i*fade_used.
+            global_word_timestamps = []
+            scene_start = 0.0
+            for narration, voice_duration, scene_duration in scene_word_specs:
+                words = narration.split()
                 word_dur = voice_duration / max(len(words), 1)
                 for w_idx, word in enumerate(words):
                     global_word_timestamps.append(
                         WordTimestamp(
                             word=word,
-                            start_time=timeline_offset + w_idx * word_dur,
-                            end_time=timeline_offset + (w_idx + 1) * word_dur
+                            start_time=scene_start + w_idx * word_dur,
+                            end_time=scene_start + (w_idx + 1) * word_dur
                         )
                     )
-                timeline_offset += scene_duration
-
-            # Step B: Concatenate scene clips sequentially
-            concat_path = os.path.join(temp_dir, "concat.mp4")
-            self.composer.concatenate_scenes(scene_mixed_paths, concat_path)
+                scene_start += scene_duration - fade_used
+            timeline_offset -= fade_used * max(0, len(scene_word_specs) - 1)
 
             # Step C: Mix backing music under video
             music_asset = self.db.query(GeneratedAsset).filter_by(
@@ -200,7 +221,7 @@ class RenderOrchestrator:
             # Step D: Run Whisper transcription and compile subtitles SRT file
             srt_path = os.path.join(temp_dir, "subtitles.srt")
             sub_storage_path = f"{settings.ENVIRONMENT}/{clean_job_id}/output/subtitles.srt"
-            
+
             # Execute Whisper transcription to local SRT + upload to storage
             srt_url = await whisper.transcribe_audio_to_srt_url(
                 audio_path_local=final_mixed_path,
@@ -224,15 +245,67 @@ class RenderOrchestrator:
             )
             self.db.add(sub_asset)
 
-            # Step E: Burn subtitles SRT track and execute final encode
+            # Step E: Burn captions and execute final encode. Phase C default:
+            # word-level animated ASS captions built from the same word
+            # timeline as the SRT; CAPTION_STYLE=minimal (or any ASS failure)
+            # falls back to the proven SRT lower-thirds — captions must never
+            # kill a render.
             final_mp4_path = os.path.join(temp_dir, "final.mp4")
-            self.composer.burn_subtitles_and_encode(
-                video_path=final_mixed_path,
-                srt_path=srt_path,
-                output_path=final_mp4_path,
-                bitrate_kbps=4000,
-                title=project.title
-            )
+            ass_burned = False
+            if settings.CAPTIONS_ENABLED and settings.CAPTION_STYLE in ("pop", "karaoke") and global_word_timestamps:
+                try:
+                    from backend.app.providers.storage import store_bytes
+                    from backend.app.services.caption_builder import build_ass_captions
+
+                    ass_content = build_ass_captions(
+                        global_word_timestamps,
+                        width=width,
+                        height=height,
+                        style=settings.CAPTION_STYLE,
+                        font_name=settings.CAPTION_FONT,
+                        uppercase=settings.CAPTION_UPPERCASE,
+                        active_color=settings.CAPTION_ACTIVE_COLOR,
+                    )
+                    ass_path = os.path.join(temp_dir, "captions.ass")
+                    with open(ass_path, "w", encoding="utf-8") as af:
+                        af.write(ass_content)
+                    ass_url = await store_bytes(
+                        storage,
+                        f"{settings.ENVIRONMENT}/{clean_job_id}/output/captions.ass",
+                        ass_content.encode("utf-8"),
+                        "text/plain",
+                    )
+                    self.db.add(GeneratedAsset(
+                        job_id=job.id,
+                        scene_id=None,
+                        asset_type=AssetType.SUBTITLE_FILE,
+                        generator_name=f"caption_builder_{settings.CAPTION_STYLE}",
+                        storage_path=ass_url,
+                        generation_cost=Decimal("0.0000"),
+                        status=AssetStatus.GENERATED
+                    ))
+                    self.composer.burn_ass_captions_and_encode(
+                        video_path=final_mixed_path,
+                        ass_path=ass_path,
+                        output_path=final_mp4_path,
+                        fonts_dir=settings.CAPTION_FONTS_DIR,
+                        bitrate_kbps=4000,
+                        title=project.title
+                    )
+                    ass_burned = True
+                except Exception as caption_exc:
+                    logger.warning(
+                        f"Animated caption burn failed for job {clean_job_id}: {caption_exc}. "
+                        "Falling back to SRT lower-thirds."
+                    )
+            if not ass_burned:
+                self.composer.burn_subtitles_and_encode(
+                    video_path=final_mixed_path,
+                    srt_path=srt_path,
+                    output_path=final_mp4_path,
+                    bitrate_kbps=4000,
+                    title=project.title
+                )
 
             # Step F: Upload final video file to StorageProvider
             final_storage_path = f"{settings.ENVIRONMENT}/{clean_job_id}/output/final.mp4"

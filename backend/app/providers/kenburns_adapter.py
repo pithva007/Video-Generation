@@ -34,32 +34,52 @@ class KenBurnsAdapter(VideoGenerator):
         self.ffmpeg_path = settings.FFMPEG_PATH if os.path.exists(settings.FFMPEG_PATH) else "ffmpeg"
 
     def _pick_direction(self, request: VideoGenerationRequest) -> str:
-        """Deterministic per-scene direction: reproducible, but varied across scenes."""
+        """Deterministic per-scene direction, GUARANTEED to differ between
+        consecutive scenes: within one job all scenes share the pinned kit
+        seed, so stepping by scene_index walks the direction list — adjacent
+        indices can never collide. Falls back to a prompt hash only when no
+        scene_index is supplied (legacy callers)."""
         basis = request.seed if request.seed and request.seed >= 0 else 0
-        basis += zlib.crc32(request.prompt.encode("utf-8"))
+        if request.scene_index is not None:
+            basis += int(request.scene_index)
+        else:
+            basis += zlib.crc32(request.prompt.encode("utf-8"))
         return _DIRECTIONS[basis % len(_DIRECTIONS)]
 
+    @staticmethod
+    def _eased_progress(frames: int) -> str:
+        """Quadratic ease-in-out over the clip: motion accelerates from rest
+        and settles into the end frame instead of the robotic linear crawl."""
+        p = f"(on/{max(frames, 1)})"
+        return f"if(lt({p},0.5),2*{p}*{p},1-pow(-2*{p}+2,2)/2)"
+
     def _build_filter(self, direction: str, width: int, height: int, frames: int, fps: int) -> str:
-        max_zoom = 1.18
-        rate = (max_zoom - 1.0) / max(frames, 1)
+        max_zoom = 1.28
+        eased = self._eased_progress(frames)
+        zoom_span = round(max_zoom - 1.0, 4)
         center_x = "iw/2-(iw/zoom/2)"
         center_y = "ih/2-(ih/zoom/2)"
 
         if direction == "zoom_in":
-            z, x, y = f"min(1+{rate:.6f}*on,{max_zoom})", center_x, center_y
+            z, x, y = f"min(1+{zoom_span}*{eased},{max_zoom})", center_x, center_y
         elif direction == "zoom_out":
-            z, x, y = f"max({max_zoom}-{rate:.6f}*on,1.001)", center_x, center_y
+            z, x, y = f"max({max_zoom}-{zoom_span}*{eased},1.001)", center_x, center_y
         elif direction == "pan_right":
-            z, x, y = "1.12", f"(iw-iw/zoom)*on/{frames}", center_y
+            z, x, y = "1.12", f"(iw-iw/zoom)*{eased}", center_y
         else:  # pan_left
-            z, x, y = "1.12", f"(iw-iw/zoom)*(1-on/{frames})", center_y
+            z, x, y = "1.12", f"(iw-iw/zoom)*(1-{eased})", center_y
 
         # Pre-upscale 2x before zoompan to avoid the classic zoompan jitter.
-        return (
+        graph = (
             f"scale={width * 2}:{height * 2}:force_original_aspect_ratio=increase,"
             f"crop={width * 2}:{height * 2},"
             f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={width}x{height}:fps={fps}"
         )
+        if settings.KENBURNS_GRAIN:
+            # temporal+uniform noise reads as film grain and masks the
+            # "animated still" flatness
+            graph += ",noise=alls=5:allf=t+u"
+        return graph
 
     def _render_sync(self, image_bytes: bytes, duration: float, aspect_ratio: str, direction: str) -> Tuple[bytes, str]:
         width, height = _DIMS.get(aspect_ratio, (1080, 1920))
