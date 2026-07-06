@@ -11,6 +11,7 @@ from backend.app.providers.s3_storage import S3StorageProvider
 from backend.app.providers.celery_queue import CeleryQueueProvider
 from backend.app.providers.anthropic_llm import AnthropicLLMProvider
 from backend.app.providers.groq_llm import GroqLLMProvider
+from backend.app.providers.llm import LLMProvider
 from backend.app.providers.tavily_research import TavilyResearchProvider
 from backend.app.providers.asset_source import PexelsAssetSourceProvider
 from backend.app.services.auth import AuthenticationService
@@ -109,10 +110,12 @@ def get_capacity_service(db: Session = Depends(get_db)) -> CapacityService:
     return CapacityService(db)
 
 
-def get_llm_provider() -> GroqLLMProvider:
-    # Groq is the active LLM provider; AnthropicLLMProvider remains available
-    # in backend.app.providers.anthropic_llm as an alternative but is not used by default.
-    return GroqLLMProvider()
+def get_llm_provider() -> LLMProvider:
+    # Ordered fallback chain (LLM_PROVIDER_ORDER, default groq,gemini): on
+    # Groq's frequent free-tier 429s the call fails over to Gemini so the
+    # multi-variation script generator still produces REAL distinct hooks.
+    from backend.app.providers.fallback_llm import build_llm_chain
+    return build_llm_chain()
 
 
 def get_research_provider() -> TavilyResearchProvider:
