@@ -159,3 +159,6 @@ temp/*
 logs/*
 !logs/.gitkeep
 
+
+# Test-run storage outputs (written by pytest, ENVIRONMENT=test)
+storage/test/
