@@ -132,6 +132,9 @@ def test_job_pipeline_created_to_completed_renders_final_mp4(
         for target, value in [
             ("VIDEO_PROVIDER", "motion"),        # Ken Burns lane: $0, no network
             ("TTS_PROVIDER", "self_hosted"),     # routes to the patched XTTSAdapter
+            ("MUSIC_PROVIDER", "silent"),        # exercise the silent-track fallback path
+            ("TRANSITION_STYLE", "cut"),         # deterministic per-scene durations for the duration assert
+            ("CAPTION_STYLE", "minimal"),        # keep the SRT lower-thirds contract this test asserts
             ("TEMP_DIRECTORY", str(tmp_path / "temp")),
             ("FFMPEG_PATH", ffmpeg_path),        # silent-music synth uses it directly
         ]:

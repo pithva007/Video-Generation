@@ -200,7 +200,21 @@ class FFmpegComposer:
         # Music pre-gain before ducking: factor = 10^(dB/20)
         volume_factor = round(math.pow(10.0, db_level / 20.0), 4)
 
-        filter_graph = (
+        def _cmd(graph: str) -> list:
+            return [
+                self.ffmpeg_path, "-y",
+                "-i", video_path,
+                "-stream_loop", "-1",
+                "-i", music_path,
+                "-filter_complex", graph,
+                "-map", "0:v",
+                "-map", "[a]",
+                "-c:v", "copy",
+                "-c:a", "aac",
+                output_path,
+            ]
+
+        ducked_graph = (
             # music bed at pre-gain, stereo, so amix/sidechain see stable layouts
             f"[1:a]volume={volume_factor},aformat=channel_layouts=stereo[bg];"
             "[0:a]aformat=channel_layouts=stereo,asplit=2[voice][sc];"
@@ -209,20 +223,19 @@ class FFmpegComposer:
             "[voice][ducked]amix=inputs=2:duration=first:dropout_transition=0,"
             "loudnorm=I=-14:TP=-1.5:LRA=11[a]"
         )
+        try:
+            self._run_cmd(_cmd(ducked_graph), f"Duck music under voice at {db_level} dB pre-gain, loudnorm to -14 LUFS")
+            return
+        except RenderError as exc:
+            # loudnorm can't normalize a PURE-silence mix (voice AND music both
+            # silent → integrated loudness is -inf → NaN → AAC rejects it). Real
+            # renders always carry narration, so this only fires on degenerate
+            # all-silent input; fall back to the loudnorm-free, sidechain-free
+            # fixed-volume mix, which handles silence cleanly and keeps the bed.
+            logger.warning(f"Ducked/loudnorm mix failed ({exc}); falling back to fixed-volume music mix.")
 
-        cmd = [
-            self.ffmpeg_path, "-y",
-            "-i", video_path,
-            "-stream_loop", "-1",
-            "-i", music_path,
-            "-filter_complex", filter_graph,
-            "-map", "0:v",
-            "-map", "[a]",
-            "-c:v", "copy",
-            "-c:a", "aac",
-            output_path
-        ]
-        self._run_cmd(cmd, f"Duck music under voice at {db_level} dB pre-gain, loudnorm to -14 LUFS")
+        simple_graph = f"[1:a]volume={volume_factor}[bg];[0:a][bg]amix=inputs=2:duration=first[a]"
+        self._run_cmd(_cmd(simple_graph), f"Mix background music at {db_level} dB (factor {volume_factor})")
 
     def concatenate_with_crossfade(
         self, scene_paths: List[str], output_path: str, fade_duration: float = 0.25

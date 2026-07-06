@@ -79,6 +79,7 @@ def test_mix_background_music_ducks_and_normalizes():
     composer = FFmpegComposer()
     with patch.object(composer, "_run_cmd") as mock_run:
         composer.mix_background_music("video.mp4", "music.mp3", "out.mp4", db_level=-14.0)
+    mock_run.assert_called_once()  # ducking succeeds → no fallback
     args = mock_run.call_args[0][0]
     graph = args[args.index("-filter_complex") + 1]
     # voice keys a sidechain compressor over the music bed
@@ -88,6 +89,20 @@ def test_mix_background_music_ducks_and_normalizes():
     # final mix normalized toward the short-form -14 LUFS target
     assert "loudnorm=I=-14:TP=-1.5:LRA=11" in graph
     assert "-stream_loop" in args  # music loops under long narrations
+
+
+def test_mix_background_music_falls_back_on_silent_mix_nan():
+    # loudnorm NaNs on a pure-silence mix; the fallback must be the
+    # loudnorm-free, sidechain-free fixed-volume graph so the render survives.
+    composer = FFmpegComposer()
+    with patch.object(composer, "_run_cmd", side_effect=[RenderError("NaN/Inf"), None]) as mock_run:
+        composer.mix_background_music("video.mp4", "music.mp3", "out.mp4", db_level=-14.0)
+    assert mock_run.call_count == 2
+    fb_args = mock_run.call_args_list[1][0][0]
+    fallback_graph = fb_args[fb_args.index("-filter_complex") + 1]
+    assert "loudnorm" not in fallback_graph
+    assert "sidechaincompress" not in fallback_graph
+    assert "amix=inputs=2:duration=first" in fallback_graph
 
 
 # --------------------------------------------------------------------------
