@@ -63,3 +63,42 @@ class StorageProvider(ABC):
             A pre-signed HTTP URL string.
         """
         pass
+
+
+async def store_bytes(storage, file_path: str, data: bytes, content_type: str) -> str:
+    """Uploads raw bytes through either a StorageProvider or a StorageService.
+
+    Adapters receive whichever of the two the caller has on hand; the
+    interfaces differ (upload vs upload_asset, BytesIO payloads), so this
+    shim normalizes both.
+
+    Args:
+        storage: A StorageProvider or services.storage.StorageService.
+        file_path: Relative storage path key.
+        data: Raw binary payload.
+        content_type: Standard MIME type.
+
+    Returns:
+        The URL or path returned by the underlying storage.
+    """
+    buf = BytesIO(data)
+    if hasattr(storage, "upload_asset"):
+        return await storage.upload_asset(file_path=file_path, data=buf, content_type=content_type)
+    return await storage.upload(file_path, buf, content_type)
+
+
+async def fetch_bytes(storage, file_path: str) -> bytes:
+    """Downloads raw bytes through either a StorageProvider or a StorageService.
+
+    Args:
+        storage: A StorageProvider or services.storage.StorageService.
+        file_path: Relative storage path key.
+
+    Returns:
+        The file contents as raw bytes.
+    """
+    if hasattr(storage, "download_asset"):
+        res = await storage.download_asset(file_path)
+    else:
+        res = await storage.download(file_path)
+    return res.getvalue() if hasattr(res, "getvalue") else res

@@ -60,9 +60,9 @@ class Settings(BaseSettings):
 
     # Alternative provider routing (pragmatic alternatives to self-hosted GPU
     # endpoints above; additive, does not replace the *_API_URL path)
-    TTS_PROVIDER: str = "self_hosted"  # self_hosted, replicate, kokoro_local
+    TTS_PROVIDER: str = "self_hosted"  # self_hosted, replicate, kokoro_local, elevenlabs
     REPLICATE_XTTS_MODEL: Optional[str] = None
-    VIDEO_PROVIDER: str = "self_hosted"  # self_hosted, replicate, hf_space
+    VIDEO_PROVIDER: str = "self_hosted"  # self_hosted, replicate, hf_space, motion, i2v
     REPLICATE_WAN_MODEL: Optional[str] = None
     # Comma-separated list of Hugging Face Space IDs ("owner/name") hosting a
     # text-to-video Gradio API, tried in order (Spaces come and go, so more
@@ -91,6 +91,23 @@ class Settings(BaseSettings):
     CIRCUIT_BREAKER_RESET_TIMEOUT_SECONDS: int = 60
     CACHE_TTL_LLM_PLAN: int = 3600
     WHISPER_MODEL_SIZE: str = "base"
+
+    # --- Consistency Engine & Campaign Providers ---
+    GEMINI_API_KEY: Optional[str] = None
+    GEMINI_IMAGE_MODEL: str = "gemini-2.5-flash-image"  # "gemini-3-pro-image-preview" for Nano Banana Pro
+    FAL_KEY: Optional[str] = None
+    FAL_IMAGE_MODEL: str = "fal-ai/flux/schnell"
+    FAL_IMAGE_EDIT_MODEL: str = "fal-ai/flux-kontext/dev"
+    FAL_I2V_MODEL: str = "fal-ai/ltx-video/image-to-video"  # VERIFY current slug at https://fal.ai/models
+    FAL_I2V_EXTRA_INPUT: str = "{}"  # extra model-specific JSON params merged into the i2v payload
+    IMAGE_PROVIDER: str = "auto"  # auto, gemini, fal, flux, pollinations
+    POLLINATIONS_ENABLED: bool = True  # free keyless open-weight image API (last resort in chain)
+    POLLINATIONS_IMAGE_MODEL: str = "flux"
+    ELEVENLABS_VOICE_ID: str = "21m00Tcm4TlvDq8ikWAM"  # stock voice; replace only with voices you own/licensed
+    ELEVENLABS_MODEL: str = "eleven_multilingual_v2"
+    DEFAULT_VOICE_ID: str = "standard_male"
+    CAMPAIGN_DISPATCH_SPACING_SECONDS: int = 2
+    CAMPAIGN_MAX_VARIATIONS: int = 100
 
     # Logging
     LOG_LEVEL: str = "INFO"

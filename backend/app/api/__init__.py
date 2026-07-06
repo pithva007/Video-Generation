@@ -4,6 +4,7 @@ from backend.app.api.auth import router as auth_router
 from backend.app.api.users import router as users_router
 from backend.app.api.storage import router as storage_router
 from backend.app.api.health import router as health_router
+from backend.app.api.campaigns import router as campaigns_router
 
 __all__ = [
     "projects_router",
@@ -12,4 +13,5 @@ __all__ = [
     "users_router",
     "storage_router",
     "health_router",
+    "campaigns_router",
 ]

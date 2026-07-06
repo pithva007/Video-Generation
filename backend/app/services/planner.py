@@ -31,7 +31,7 @@ def get_prompt_templates(filename: str, section: str) -> Tuple[str, str]:
     import os
     path = os.path.abspath(os.path.join(os.path.dirname(__file__), f"../../../prompts/{filename}"))
     if not os.path.exists(path):
-        path = f"/Users/khushpithva/Documents/Projects/Video-Generation/prompts/{filename}"
+        raise ValueError(f"Prompt file not found: prompts/{filename}")
 
     with open(path, "r") as f:
         content = f.read()

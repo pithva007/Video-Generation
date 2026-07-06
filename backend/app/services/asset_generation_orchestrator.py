@@ -100,83 +100,94 @@ class AssetGenerationOrchestrator:
         # 2. Cache Miss / research_gap - Generate Visuals
         logger.info(f"Scene {scene_id} visual: cache miss/research_gap. Initiating AI visual generation pipeline.")
         
-        prompt = scene.visual_prompt or scene.visual_description or "A beautiful cinematic visual."
+        from backend.app.services.consistency import (
+            apply_kit_to_prompt,
+            generate_consistent_image,
+            load_identity_kit,
+        )
+
+        kit = load_identity_kit(self.db, project)
+        base_prompt = scene.visual_prompt or scene.visual_description or "A beautiful cinematic visual."
+        prompt = apply_kit_to_prompt(base_prompt, kit)
+        negative_prompt = (kit.negative_prompt if kit else "") or ""
+        seed = kit.seed if kit else -1
         aspect_ratio = project.aspect_ratio
         
-        # Step A: Image Generation (FLUX) with Batching support.
-        # The generated image is not consumed by any of the video generators
-        # below (they are all text-to-video, prompt-only) — it exists only as
-        # a standalone visual. Skip it gracefully when no image provider is
-        # configured rather than blocking video generation on it.
+        # Step A: Consistency chain (Gemini ref-conditioned -> fal -> FLUX).
+        # The generated still is BOTH a standalone visual AND the source frame
+        # for the motion / image-to-video lanes below. Conditioning every scene
+        # on the IdentityKit's master reference image is what keeps the same
+        # character across all scenes on low-cost models.
         from backend.app.api.dependencies import get_storage_provider
         storage = get_storage_provider()
         image_path = f"{settings.ENVIRONMENT}/{clean_job_id}/generating_assets/image/scene_{scene.scene_index}.png"
 
-        if not settings.FLUX_API_URL:
-            logger.info(f"No image provider configured (FLUX_API_URL unset); skipping standalone image generation for scene {scene_id}.")
-        elif settings.BATCH_WINDOW_SECONDS > 0:
-            from backend.app.services.batch_image_queue import BatchImageQueue
-            batch_queue = BatchImageQueue()
-            prompt_hash = await batch_queue.add_request(
-                job_id=str(clean_job_id),
-                scene_id=str(clean_scene_id),
-                prompt=prompt,
-                aspect_ratio=aspect_ratio,
-                target_image_path=image_path
+        generated_image = await generate_consistent_image(
+            storage, prompt, negative_prompt, aspect_ratio, image_path, kit
+        )
+        if generated_image:
+            scene.image_url = generated_image
+            self.db.add(scene)
+            self.db.commit()
+            self._log_cost(
+                job_id=clean_job_id,
+                stage=CostStage.IMAGE_GEN,
+                estimated_cost=0.03,
+                unit="api_calls"
             )
-            # Wait for batch worker to generate the image
-            result = await batch_queue.wait_for_result(prompt_hash)
-            if not result:
-                raise ExternalServiceError(f"Batch image generation timed out for hash {prompt_hash}")
-        else:
-            flux = FLUXAdapter(storage)
-            try:
-                img_res = await flux.generate_image(ImageGenerationRequest(
-                    prompt=prompt,
-                    aspect_ratio=aspect_ratio,
-                    storage_path=image_path
-                ))
 
-                # Log cost
-                self._log_cost(
-                    job_id=clean_job_id,
-                    stage=CostStage.IMAGE_GEN,
-                    estimated_cost=0.03,
-                    unit="api_calls"
-                )
-            except Exception as e:
-                logger.error(f"FLUX image generation failed for scene {scene_id}: {e}")
-                raise e
+        # Step B: Video lane resolution.
+        # Campaign lane wins; otherwise settings.VIDEO_PROVIDER (extended with
+        # 'motion' and 'i2v'). Ken Burns is ALWAYS the final fallback when a
+        # scene image exists, so the pipeline never dies holding a still.
+        from backend.app.providers.kenburns_adapter import KenBurnsAdapter
 
-        # Step B: Video Generation Fallback Chain.
-        # When VIDEO_PROVIDER=replicate/hf_space, try that provider first;
-        # self-hosted adapters remain in the chain as later fallbacks (they
-        # no-op with AdapterUnavailableError when unconfigured).
+        lane = settings.VIDEO_PROVIDER
+        if getattr(project, "campaign_id", None):
+            from backend.app.models.campaign import Campaign
+            campaign = self.db.query(Campaign).filter_by(id=project.campaign_id).first()
+            if campaign:
+                lane = campaign.lane
+        # Campaign "t2v" means the legacy text-to-video chain, which must still
+        # honor the platform's configured provider (replicate/hf_space/...).
+        if lane == "t2v":
+            lane = settings.VIDEO_PROVIDER
+
         adapters = []
-        if settings.VIDEO_PROVIDER == "replicate":
-            adapters.append(("replicate_wan", ReplicateWanProvider(storage)))
-        elif settings.VIDEO_PROVIDER == "hf_space":
-            adapters.append(("hf_space", HFSpaceVideoProvider(storage)))
-        adapters += [
-            ("wan", WanAdapter(storage)),
-            ("ltx", LTXAdapter(storage)),
-            ("cogvideox", CogVideoXAdapter(storage))
-        ]
+        if lane == "motion":
+            adapters = [("kenburns", KenBurnsAdapter(storage))]
+        elif lane in ("i2v", "fal_i2v"):
+            from backend.app.providers.fal_adapter import FalI2VAdapter
+            adapters = [("fal_i2v", FalI2VAdapter(storage)), ("kenburns", KenBurnsAdapter(storage))]
+        else:
+            if lane == "replicate":
+                adapters.append(("replicate_wan", ReplicateWanProvider(storage)))
+            elif lane == "hf_space":
+                adapters.append(("hf_space", HFSpaceVideoProvider(storage)))
+            adapters += [
+                ("wan", WanAdapter(storage)),
+                ("ltx", LTXAdapter(storage)),
+                ("cogvideox", CogVideoXAdapter(storage)),
+                ("kenburns", KenBurnsAdapter(storage))
+            ]
         
         video_path = f"{settings.ENVIRONMENT}/{clean_job_id}/generating_assets/video/scene_{scene.scene_index}.mp4"
         last_error = None
         video_asset = None
         chosen_generator = None
 
-        video_costs = {"hf_space": Decimal("0.0000")}
+        video_costs = {"hf_space": Decimal("0.0000"), "kenburns": Decimal("0.0000"), "fal_i2v": Decimal("0.0500")}
 
         for name, adapter in adapters:
             try:
                 logger.info(f"Attempting video generation for scene {scene_id} using {name}...")
                 vid_res = await adapter.generate_video(VideoGenerationRequest(
                     prompt=prompt,
+                    negative_prompt=negative_prompt,
                     aspect_ratio=aspect_ratio,
                     duration_seconds=scene.duration_seconds or 3.0,
+                    seed=seed,
+                    image_url=(generated_image or None),
                     storage_path=video_path
                 ))
 
@@ -228,7 +239,14 @@ class AssetGenerationOrchestrator:
         from backend.app.api.dependencies import get_storage_provider
         storage = get_storage_provider()
 
-        if settings.TTS_PROVIDER == "replicate":
+        from backend.app.services.consistency import load_identity_kit
+        kit = load_identity_kit(self.db, scene.project)
+        voice_profile_id = kit.voice_id if kit and kit.voice_id else settings.DEFAULT_VOICE_ID
+
+        if settings.TTS_PROVIDER == "elevenlabs":
+            from backend.app.providers.elevenlabs_tts import ElevenLabsTTSAdapter
+            xtts = ElevenLabsTTSAdapter(storage)
+        elif settings.TTS_PROVIDER == "replicate":
             xtts = ReplicateXTTSProvider(storage)
         elif settings.TTS_PROVIDER == "kokoro_local":
             xtts = KokoroLocalProvider(storage)
@@ -242,12 +260,12 @@ class AssetGenerationOrchestrator:
             logger.info(f"Generating voiceover for scene {scene_id}...")
             voice_res = await xtts.generate_speech(SpeechGenerationRequest(
                 text=narration,
-                voice_profile_id="standard_male",
+                voice_profile_id=voice_profile_id,
                 storage_path=voice_path
             ))
             
-            tts_generator_names = {"replicate": "replicate_xtts", "kokoro_local": "kokoro_local"}
-            tts_costs = {"replicate": Decimal("0.0100"), "kokoro_local": Decimal("0.0000")}
+            tts_generator_names = {"replicate": "replicate_xtts", "kokoro_local": "kokoro_local", "elevenlabs": "elevenlabs"}
+            tts_costs = {"replicate": Decimal("0.0100"), "kokoro_local": Decimal("0.0000"), "elevenlabs": Decimal("0.0200")}
             voice_cost = tts_costs.get(settings.TTS_PROVIDER, Decimal("0.0100"))
 
             # Log cost

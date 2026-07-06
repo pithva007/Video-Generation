@@ -268,7 +268,8 @@ class TestStorageService:
 class TestAssetTasks:
 
     def test_generate_assets_task_no_scenes(self, db_session: Session):
-        """generate_assets_task returns early when no scenes exist for job."""
+        """generate_assets_task skips scene fan-out and dispatches the callback
+        chain directly when no scenes exist for the job."""
         from backend.app.workers.asset_tasks import generate_assets_task
         from backend.app.models.job import Job, JobStatus
 
@@ -282,12 +283,16 @@ class TestAssetTasks:
         mock_sm = MagicMock()
         mock_sm.transition_to.return_value = job
 
-        # conftest already patches SessionLocal; we patch JobStateMachine at source
-        with patch("backend.app.services.job_state_machine.JobStateMachine", return_value=mock_sm):
+        # conftest already patches SessionLocal; we patch JobStateMachine at
+        # source, and chain so the music->finalize->render callback is
+        # dispatched against a mock instead of the real broker.
+        with patch("backend.app.services.job_state_machine.JobStateMachine", return_value=mock_sm), \
+             patch("backend.app.workers.asset_tasks.chain") as mock_chain:
             result = generate_assets_task(str(job.id), str(uuid4()))
 
-        assert result["status"] == "success"
-        assert "No scenes" in result["message"]
+        assert result["status"] == "dispatched"
+        assert result["scene_count"] == 0
+        mock_chain.return_value.apply_async.assert_called_once()
 
     def test_generate_assets_task_exception_path(self, db_session: Session):
         """generate_assets_task exception path: retry exhausted → job marked FAILED."""

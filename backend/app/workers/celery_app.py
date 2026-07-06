@@ -21,6 +21,7 @@ celery_app = Celery(
         "backend.app.workers.notification_tasks",
         "backend.app.workers.asset_tasks",
         "backend.app.workers.batch_tasks",
+        "backend.app.workers.campaign_tasks",
     ]
 )
 
@@ -44,6 +45,7 @@ celery_app.conf.update(
         "backend.app.workers.notification_tasks.*": {"queue": "queue.research"},
         "backend.app.workers.asset_tasks.*": {"queue": "queue.video_gen"},
         "backend.app.workers.batch_tasks.*": {"queue": "queue.image_gen"},
+        "backend.app.workers.campaign_tasks.*": {"queue": "queue.planning"},
     },
     # Ensure tasks are acknowledged only after successful completion
     task_acks_late=True,

@@ -135,14 +135,15 @@ async def test_orchestrator_video_generation_fallback(
 
 
 @pytest.mark.asyncio
+@patch("backend.app.workers.rendering_tasks.render_video_composite_task.run")
 @patch("backend.app.services.asset_generation_orchestrator.AssetGenerationOrchestrator.generate_scene_visual")
 @patch("backend.app.services.asset_generation_orchestrator.AssetGenerationOrchestrator.generate_scene_voice")
 @patch("backend.app.services.asset_generation_orchestrator.AssetGenerationOrchestrator.generate_job_music")
 def test_celery_task_generation_pipeline(
-    mock_music, mock_voice, mock_visual, db_session: Session, celery_eager_mode
+    mock_music, mock_voice, mock_visual, mock_render, db_session: Session, celery_eager_mode
 ):
     from backend.app.workers.asset_tasks import generate_assets_task
-    
+
     job_id = UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfa")
     project_id = UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfb")
     scene_id = UUID("018f9d0c-a33f-7e04-8b65-68a529e71dfc")
@@ -161,8 +162,12 @@ def test_celery_task_generation_pipeline(
     mock_voice.return_value = GeneratedAsset(job_id=job_id, scene_id=scene_id, asset_type=AssetType.VOICEOVER, generator_name="xtts", storage_path="path", status=AssetStatus.GENERATED)
     mock_music.return_value = GeneratedAsset(job_id=job_id, scene_id=None, asset_type=AssetType.MUSIC, generator_name="audiocraft", storage_path="path", status=AssetStatus.GENERATED)
 
-    # Run parent task synchronously (CELERY_TASK_ALWAYS_EAGER ensures sub-workflows run eagerly)
-    generate_assets_task.apply(args=[str(job_id), "dummy"])
+    # Run the coordinator synchronously; in eager mode the dispatched chord
+    # (scene chains -> music -> finalize -> render) executes inline. Render is
+    # mocked out so the assets stage's terminal status remains observable.
+    result = generate_assets_task.apply(args=[str(job_id), "dummy"]).get()
+    assert result["status"] == "dispatched"
+    assert result["scene_count"] == 1
 
     # Verify job status transitions to assets_complete
     db_session.refresh(job)

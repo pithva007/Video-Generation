@@ -4,6 +4,7 @@ from backend.app.models.project import Project, Scene, Asset, GeneratedFile, Upl
 from backend.app.models.job import Job, JobLog, WorkerStatus, RenderQueue, JobStatus, JobStatusHistory, WorkerCapacity
 from backend.app.models.audit_log import AuditLog
 from backend.app.models.workspace import Organization, Workspace, WorkspaceMembership, WorkspaceRole
+from backend.app.models.campaign import Campaign, CampaignLane, CampaignStatus, IdentityKit
 
 __all__ = [
     "Base",
@@ -31,4 +32,8 @@ __all__ = [
     "Workspace",
     "WorkspaceMembership",
     "WorkspaceRole",
+    "Campaign",
+    "CampaignLane",
+    "CampaignStatus",
+    "IdentityKit",
 ]

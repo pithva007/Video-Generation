@@ -1,3 +1,4 @@
+from backend.app.api import campaigns_router
 import time
 import logging
 import json
@@ -162,6 +163,7 @@ app.include_router(auth_router, prefix="/api/v1")
 app.include_router(workspaces_router, prefix="/api/v1")
 app.include_router(projects_router, prefix="/api/v1")
 app.include_router(jobs_router, prefix="/api/v1")
+app.include_router(campaigns_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")
 app.include_router(storage_router, prefix="/api/v1")
 app.include_router(metrics_router, prefix="/api/v1")
