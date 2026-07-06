@@ -110,12 +110,18 @@ class RenderOrchestrator:
             timeline_offset = 0.0
 
             for idx, scene in enumerate(scenes):
-                # Download scene visual clip (image or video)
+                # Download scene visual clip. A scene may have BOTH a still
+                # (consistency-chain IMAGE row) and a VIDEO_CLIP animated from
+                # it — the moving clip must always win, so query it explicitly
+                # instead of relying on unordered .first() over both types.
                 visual_asset = self.db.query(GeneratedAsset).filter_by(
                     job_id=job.id,
-                    scene_id=scene.id
-                ).filter(
-                    GeneratedAsset.asset_type.in_([AssetType.VIDEO_CLIP, AssetType.IMAGE])
+                    scene_id=scene.id,
+                    asset_type=AssetType.VIDEO_CLIP
+                ).first() or self.db.query(GeneratedAsset).filter_by(
+                    job_id=job.id,
+                    scene_id=scene.id,
+                    asset_type=AssetType.IMAGE
                 ).first()
 
                 if not visual_asset:

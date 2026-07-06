@@ -244,11 +244,15 @@ class FFmpegComposer:
             title_txt_path = os.path.join(srt_dir, "title_overlay.txt")
             with open(title_txt_path, "w", encoding="utf-8") as tf:
                 tf.write("\n".join(wrapped_lines))
+            # Only pin a fontfile when it exists on this system (Debian worker
+            # image); elsewhere let fontconfig resolve a default, otherwise
+            # drawtext hard-fails the whole render over a cosmetic overlay.
             font_file = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+            font_arg = f":fontfile={font_file}" if os.path.exists(font_file) else ""
             fade = "if(lt(t\\,0.4)\\,t/0.4\\,if(lt(t\\,3.2)\\,1\\,max(0\\,(3.8-t)/0.6)))"
             filters.append(
                 "drawtext=textfile=title_overlay.txt"
-                f":fontfile={font_file}"
+                f"{font_arg}"
                 ":fontcolor=white"
                 ":fontsize=(w/16)"
                 ":line_spacing=10"
