@@ -264,6 +264,9 @@ class AssetGenerationOrchestrator:
             xtts = ReplicateXTTSProvider(storage)
         elif settings.TTS_PROVIDER == "kokoro_local":
             xtts = KokoroLocalProvider(storage)
+        elif settings.TTS_PROVIDER == "piper":
+            from backend.app.providers.piper_tts import PiperTTSProvider
+            xtts = PiperTTSProvider(storage)
         else:
             xtts = XTTSAdapter(storage)
         voice_path = f"{settings.ENVIRONMENT}/{clean_job_id}/generating_assets/voice/scene_{scene.scene_index}.wav"
@@ -278,8 +281,8 @@ class AssetGenerationOrchestrator:
                 storage_path=voice_path
             ))
             
-            tts_generator_names = {"replicate": "replicate_xtts", "kokoro_local": "kokoro_local", "elevenlabs": "elevenlabs"}
-            tts_costs = {"replicate": Decimal("0.0100"), "kokoro_local": Decimal("0.0000"), "elevenlabs": Decimal("0.0200")}
+            tts_generator_names = {"replicate": "replicate_xtts", "kokoro_local": "kokoro_local", "elevenlabs": "elevenlabs", "piper": "piper"}
+            tts_costs = {"replicate": Decimal("0.0100"), "kokoro_local": Decimal("0.0000"), "elevenlabs": Decimal("0.0200"), "piper": Decimal("0.0000")}
             voice_cost = tts_costs.get(settings.TTS_PROVIDER, Decimal("0.0100"))
 
             # Log cost

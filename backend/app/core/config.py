@@ -60,7 +60,8 @@ class Settings(BaseSettings):
 
     # Alternative provider routing (pragmatic alternatives to self-hosted GPU
     # endpoints above; additive, does not replace the *_API_URL path)
-    TTS_PROVIDER: str = "self_hosted"  # self_hosted, replicate, kokoro_local, elevenlabs
+    TTS_PROVIDER: str = "self_hosted"  # self_hosted, replicate, kokoro_local, elevenlabs, piper
+    PIPER_VOICE_PATH: str = ""  # explicit .onnx voice; else MODEL_CACHE_DIR/piper/*.onnx
     REPLICATE_XTTS_MODEL: Optional[str] = None
     VIDEO_PROVIDER: str = "self_hosted"  # self_hosted, replicate, hf_space, motion, i2v
     REPLICATE_WAN_MODEL: Optional[str] = None
