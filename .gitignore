@@ -162,3 +162,13 @@ logs/*
 
 # Test-run storage outputs (written by pytest, ENVIRONMENT=test)
 storage/test/
+
+# Local music library is user-supplied (see assets/music/README.md)
+assets/music/**/*.mp3
+assets/music/*.mp3
+assets/music/**/*.wav
+assets/music/*.wav
+assets/music/**/*.m4a
+assets/music/*.m4a
+assets/music/**/*.ogg
+assets/music/*.ogg

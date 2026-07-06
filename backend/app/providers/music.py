@@ -7,6 +7,8 @@ class MusicGenerationRequest(BaseModel):
     duration_seconds: float
     tempo_bpm: int = 120
     storage_path: Optional[str] = None
+    style: str = ""  # project style; library adapters use it as a subfolder hint
+    seed: int = -1  # kit-pinned seed so all of a campaign's variations share one bed
 
 class MusicGenerationResponse(BaseModel):
     audio_url: str  # S3 URL of the synthesized audio track (MP3/WAV)
