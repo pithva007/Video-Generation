@@ -1,4 +1,6 @@
+import asyncio
 import logging
+import random
 import time
 import urllib.parse
 import uuid
@@ -32,9 +34,39 @@ class PollinationsImageAdapter(ImageGenerator):
     alive when no paid image provider is configured.
     """
 
+    _RATE_KEY = "ratelimit:pollinations"
+
     def __init__(self, storage: StorageProvider):
         self.storage = storage
         self.model = settings.POLLINATIONS_IMAGE_MODEL
+
+    async def _acquire_rate_slot(self, deadline_seconds: float = 180.0) -> None:
+        """Serializes calls across ALL worker processes via a Redis cooldown key.
+
+        A chord fans a job's scenes out in parallel, but this endpoint allows
+        ~one anonymous generation per IP every few seconds — concurrent
+        requests all 429. Each caller must claim the cooldown key (SET NX EX)
+        before talking to the API; everyone else waits their turn. Degrades to
+        no gating when Redis is unreachable or the interval is 0 (unit tests).
+        """
+        interval = settings.POLLINATIONS_MIN_INTERVAL_SECONDS
+        if interval <= 0:
+            return
+        try:
+            from backend.app.core.redis import redis_manager
+            client = redis_manager.client
+            client.ping()
+        except Exception:
+            return
+        start = time.time()
+        while time.time() - start < deadline_seconds:
+            try:
+                if client.set(self._RATE_KEY, "1", nx=True, ex=int(max(1, interval))):
+                    return
+            except Exception:
+                return
+            await asyncio.sleep(1.0 + random.uniform(0, 0.5))
+        logger.warning("Pollinations rate-slot wait exceeded deadline; proceeding anyway.")
 
     async def generate_image(self, request: ImageGenerationRequest) -> ImageGenerationResponse:
         if not settings.POLLINATIONS_ENABLED:
@@ -55,14 +87,35 @@ class PollinationsImageAdapter(ImageGenerator):
             "model": self.model,
             "nologo": "true",
         })
-        url = f"{POLLINATIONS_API_BASE}/{urllib.parse.quote(prompt[:1500])}?{params}"
+        # safe="" so "/" in prompt text (e.g. LLM-written URLs or "24/7") is
+        # percent-encoded too — raw slashes become path segments and 404.
+        url = f"{POLLINATIONS_API_BASE}/{urllib.parse.quote(prompt[:1500], safe='')}?{params}"
 
-        try:
-            async with httpx.AsyncClient(timeout=180.0, follow_redirects=True) as client:
-                res = await client.get(url)
-        except httpx.RequestError as exc:
-            raise ExternalServiceError(f"Network error calling Pollinations API: {exc}")
+        # The keyless free tier rate-limits aggressively when a job's scenes
+        # fan out in parallel — 429/5xx are routine, not fatal, so retry with
+        # backoff before giving up (this adapter is usually the LAST link in
+        # the image chain; failing here kills the whole motion lane).
+        res = None
+        last_exc: Exception | None = None
+        for attempt in range(4):
+            if attempt:
+                await asyncio.sleep((2 ** attempt) + random.uniform(0, 1))
+            await self._acquire_rate_slot()
+            try:
+                async with httpx.AsyncClient(timeout=180.0, follow_redirects=True) as client:
+                    res = await client.get(url)
+            except httpx.RequestError as exc:
+                last_exc = exc
+                logger.warning(f"Pollinations network error (attempt {attempt + 1}/4): {exc}")
+                continue
+            if res.status_code in (429, 500, 502, 503, 504):
+                last_exc = None
+                logger.warning(f"Pollinations returned {res.status_code} (attempt {attempt + 1}/4); backing off.")
+                continue
+            break
 
+        if res is None:
+            raise ExternalServiceError(f"Network error calling Pollinations API: {last_exc}")
         if res.status_code != 200:
             raise ExternalServiceError(
                 f"Pollinations API returned {res.status_code}", details={"response": res.text[:1000]}

@@ -80,6 +80,21 @@ async def test_pollinations_success_stores_png_and_returns_seed():
 
 
 @pytest.mark.asyncio
+async def test_pollinations_percent_encodes_slashes_in_prompt():
+    # regression: quote() leaves "/" unescaped by default, so prompt text like
+    # "24/7" or an LLM-written URL became extra path segments → 404.
+    storage = _mock_storage()
+    ok = _http_response(200, content=b"png", headers={"content-type": "image/png"})
+    with patch.object(settings, "POLLINATIONS_ENABLED", True), \
+         patch("httpx.AsyncClient.get", new=AsyncMock(return_value=ok)) as mock_get:
+        adapter = PollinationsImageAdapter(storage)
+        await adapter.generate_image(_image_request(prompt="bees working 24/7 in the hive"))
+    prompt_path = mock_get.await_args.args[0].split("/prompt/", 1)[1].split("?", 1)[0]
+    assert "/" not in prompt_path
+    assert "24%2F7" in prompt_path
+
+
+@pytest.mark.asyncio
 async def test_pollinations_defaults_seed_and_generates_path():
     storage = _mock_storage()
     ok = _http_response(200, content=b"png", headers={"content-type": "image/jpeg"})
@@ -97,7 +112,8 @@ async def test_pollinations_defaults_seed_and_generates_path():
 async def test_pollinations_http_error_and_non_image_and_network_error():
     storage = _mock_storage()
     adapter = PollinationsImageAdapter(storage)
-    with patch.object(settings, "POLLINATIONS_ENABLED", True):
+    with patch.object(settings, "POLLINATIONS_ENABLED", True), \
+         patch("backend.app.providers.pollinations_image.asyncio.sleep", new=AsyncMock()):
         with patch("httpx.AsyncClient.get", new=AsyncMock(return_value=_http_response(500, text="boom"))):
             with pytest.raises(ExternalServiceError, match="500"):
                 await adapter.generate_image(_image_request())
@@ -110,6 +126,43 @@ async def test_pollinations_http_error_and_non_image_and_network_error():
         with patch("httpx.AsyncClient.get", new=AsyncMock(side_effect=httpx.ConnectError("refused"))):
             with pytest.raises(ExternalServiceError, match="Network error"):
                 await adapter.generate_image(_image_request())
+
+
+@pytest.mark.asyncio
+async def test_pollinations_rate_slot_waits_for_redis_cooldown():
+    # cross-worker serialization: a second caller must wait until the Redis
+    # cooldown key expires before hitting the anonymous endpoint.
+    adapter = PollinationsImageAdapter(_mock_storage())
+    fake_redis = MagicMock()
+    fake_redis.set.side_effect = [None, None, True]  # taken, taken, claimed
+    with patch.object(settings, "POLLINATIONS_MIN_INTERVAL_SECONDS", 8.0), \
+         patch("backend.app.core.redis.redis_manager") as mock_mgr, \
+         patch("backend.app.providers.pollinations_image.asyncio.sleep", new=AsyncMock()) as mock_sleep:
+        mock_mgr.client = fake_redis
+        await adapter._acquire_rate_slot()
+    assert fake_redis.set.call_count == 3
+    assert mock_sleep.await_count == 2
+
+    # interval 0 (unit-test default) disables the gate entirely
+    with patch.object(settings, "POLLINATIONS_MIN_INTERVAL_SECONDS", 0):
+        await adapter._acquire_rate_slot()  # returns without touching redis
+
+
+@pytest.mark.asyncio
+async def test_pollinations_retries_through_rate_limits():
+    # regression: parallel scene fan-out tripped the keyless tier's 429 and the
+    # adapter gave up instantly, killing the motion lane's only image source.
+    storage = _mock_storage()
+    ok = _http_response(200, content=b"png", headers={"content-type": "image/png"})
+    responses = [_http_response(429, text="rate limited"), _http_response(503, text="busy"), ok]
+    with patch.object(settings, "POLLINATIONS_ENABLED", True), \
+         patch("backend.app.providers.pollinations_image.asyncio.sleep", new=AsyncMock()) as mock_sleep, \
+         patch("httpx.AsyncClient.get", new=AsyncMock(side_effect=responses)) as mock_get:
+        adapter = PollinationsImageAdapter(storage)
+        res = await adapter.generate_image(_image_request())
+    assert res.image_url == "test/images/scene_0.png"
+    assert mock_get.await_count == 3
+    assert mock_sleep.await_count == 2  # backed off before each retry
 
 
 # --------------------------------------------------------------------------

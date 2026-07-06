@@ -20,6 +20,7 @@ from backend.app.services.consistency import (
     apply_kit_to_prompt,
     generate_consistent_image,
     load_identity_kit,
+    strip_urls_from_prompt,
 )
 
 
@@ -123,6 +124,36 @@ def _kit(**overrides) -> IdentityKit:
                   negative_prompt="text", seed=1234, reference_image_url="identity/ref.png")
     fields.update(overrides)
     return IdentityKit(**fields)
+
+
+def test_strip_urls_from_prompt_removes_llm_written_asset_links():
+    # regression: the planner LLM wrote research stock URLs into visual
+    # prompts, which 404'd pollinations (raw slashes) and polluted every
+    # provider's prompt with un-renderable text.
+    dirty = (
+        "Aerial shot of a bee hive, using video clip from "
+        "https://videos.pexels.com/video-files/6486435/6486435-hd_1080_2048_30fps.mp4\n"
+        "Warm golden light."
+    )
+    cleaned = strip_urls_from_prompt(dirty)
+    assert "http" not in cleaned and "pexels" not in cleaned
+    assert cleaned.startswith("Aerial shot of a bee hive")
+    assert "Warm golden light." in cleaned
+    # prompts without URLs pass through intact
+    assert strip_urls_from_prompt("Macro shot, 50mm lens") == "Macro shot, 50mm lens"
+
+
+@pytest.mark.asyncio
+async def test_generate_consistent_image_sanitizes_prompt_before_dispatch():
+    adapter = MagicMock()
+    adapter.generate_image = AsyncMock(return_value=ImageGenerationResponse(
+        image_url="s.png", generation_id="1", seed=1, latency_seconds=0.1))
+    with patch.object(consistency, "_build_image_chain", return_value=[("pollinations", adapter)]):
+        await generate_consistent_image(
+            _mock_storage(), "Bees, from https://images.pexels.com/x.jpeg", "", "9:16", "s.png", kit=None
+        )
+    sent = adapter.generate_image.await_args.args[0].prompt
+    assert "http" not in sent
 
 
 def test_apply_kit_to_prompt_injects_card_verbatim():

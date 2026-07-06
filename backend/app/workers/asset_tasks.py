@@ -17,6 +17,51 @@ MAX_RETRIES = 2
 RETRY_DELAY = 30
 
 
+def _mark_job_failed(job_id: UUID, stage: str, reason: str, worker_name: str = "") -> None:
+    """Marks a job FAILED in its own session (safe from a task's except path)."""
+    from backend.app.repositories.job import job_repository
+    from backend.app.services.job_state_machine import JobStateMachine
+
+    db = SessionLocal()
+    try:
+        job = job_repository.get(db, job_id)
+        if job and job.status != JobStatus.FAILED:
+            JobStateMachine(db).transition_to(
+                job_id=job_id,
+                to_status=JobStatus.FAILED,
+                reason=reason,
+                worker_name=worker_name or None,
+            )
+            job.failure_stage = stage
+            job.failure_reason = reason
+            db.add(job)
+            db.commit()
+    finally:
+        db.close()
+
+
+def _retry_or_fail(task, exc: Exception, job_id: UUID, failure_reason: str) -> None:
+    """Schedules a spaced task re-run for transient failures; only after the
+    retry budget is spent does the job get marked FAILED.
+
+    Free-tier providers 429 routinely — a scene that fails right now very
+    often succeeds 30s later, so instant job death was throwing away
+    recoverable work. celery's Retry signal must pass through untouched or
+    the scheduled re-run would be recorded as a failure.
+    """
+    from celery.exceptions import Retry
+
+    try:
+        task.retry(exc=exc)
+    except Retry:
+        logger.warning(f"Job {job_id}: transient failure, retry scheduled ({failure_reason}): {exc}")
+        raise
+    except Exception as final_exc:
+        logger.error(f"Job {job_id}: retries exhausted, marking FAILED ({failure_reason}): {final_exc}")
+        _mark_job_failed(job_id, "generating_assets", failure_reason, task.request.hostname or "")
+        raise final_exc
+
+
 @celery_app.task(bind=True, max_retries=MAX_RETRIES, default_retry_delay=RETRY_DELAY)
 @timed_stage("generating_assets")
 def generate_assets_task(self, job_id: str, scene_id: str = "") -> Dict[str, Any]:
@@ -97,20 +142,8 @@ def generate_assets_task(self, job_id: str, scene_id: str = "") -> Dict[str, Any
     except Exception as exc:
         logger.error(f"Asset generation pipeline orchestration failed: {exc}")
         db.close()
-        try:
-            self.retry(exc=exc)
-        except Exception as retry_exc:
-            clean_job_id = UUID(str(job_id)) if not isinstance(job_id, UUID) else job_id
-            db_fail = SessionLocal()
-            state_machine_fail = JobStateMachine(db_fail)
-            state_machine_fail.transition_to(
-                job_id=clean_job_id,
-                to_status=JobStatus.FAILED,
-                reason=f"Max retries exhausted in asset generation: {str(exc)}",
-                worker_name=self.request.hostname
-            )
-            db_fail.close()
-            raise retry_exc
+        clean_job_id = UUID(str(job_id)) if not isinstance(job_id, UUID) else job_id
+        _retry_or_fail(self, exc, clean_job_id, f"Max retries exhausted in asset generation: {str(exc)}")
 
 
 @celery_app.task(bind=True, max_retries=MAX_RETRIES, default_retry_delay=RETRY_DELAY)
@@ -127,24 +160,9 @@ def generate_scene_visual_task(self, job_id: str, scene_id: str) -> None:
         from backend.app.workers.celery_app import run_async_in_thread
         run_async_in_thread(orchestrator.generate_scene_visual(clean_job_id, clean_scene_id))
     except Exception as exc:
-        logger.error(f"Failed generate_scene_visual_task for scene {scene_id}: {exc}")
-
-        from backend.app.services.job_state_machine import JobStateMachine
-        from backend.app.repositories.job import job_repository
-        state_machine = JobStateMachine(db)
-        job = job_repository.get(db, clean_job_id)
-        if job and job.status != JobStatus.FAILED:
-            state_machine.transition_to(
-                job_id=clean_job_id,
-                to_status=JobStatus.FAILED,
-                reason=f"Visual asset generation failed for scene {scene_id}."
-            )
-            job.failure_stage = "generating_assets"
-            job.failure_reason = f"scene_{scene_id}_visual_failed"
-            db.add(job)
-            db.commit()
+        logger.warning(f"generate_scene_visual_task attempt failed for scene {scene_id}: {exc}")
         db.close()
-        raise exc
+        _retry_or_fail(self, exc, clean_job_id, f"scene_{scene_id}_visual_failed")
     db.close()
 
 
@@ -162,24 +180,9 @@ def generate_scene_voice_task(self, job_id: str, scene_id: str) -> None:
         from backend.app.workers.celery_app import run_async_in_thread
         run_async_in_thread(orchestrator.generate_scene_voice(clean_job_id, clean_scene_id))
     except Exception as exc:
-        logger.error(f"Failed generate_scene_voice_task for scene {scene_id}: {exc}")
-
-        from backend.app.services.job_state_machine import JobStateMachine
-        from backend.app.repositories.job import job_repository
-        state_machine = JobStateMachine(db)
-        job = job_repository.get(db, clean_job_id)
-        if job and job.status != JobStatus.FAILED:
-            state_machine.transition_to(
-                job_id=clean_job_id,
-                to_status=JobStatus.FAILED,
-                reason=f"Voice asset generation failed for scene {scene_id}."
-            )
-            job.failure_stage = "generating_assets"
-            job.failure_reason = f"scene_{scene_id}_voice_failed"
-            db.add(job)
-            db.commit()
+        logger.warning(f"generate_scene_voice_task attempt failed for scene {scene_id}: {exc}")
         db.close()
-        raise exc
+        _retry_or_fail(self, exc, clean_job_id, f"scene_{scene_id}_voice_failed")
     db.close()
 
 
@@ -200,24 +203,9 @@ def generate_job_music_task(self, job_id: str, *args) -> None:
         from backend.app.workers.celery_app import run_async_in_thread
         run_async_in_thread(orchestrator.generate_job_music(clean_job_id))
     except Exception as exc:
-        logger.error(f"Failed generate_job_music_task for job {job_id}: {exc}")
-
-        from backend.app.services.job_state_machine import JobStateMachine
-        from backend.app.repositories.job import job_repository
-        state_machine = JobStateMachine(db)
-        job = job_repository.get(db, clean_job_id)
-        if job and job.status != JobStatus.FAILED:
-            state_machine.transition_to(
-                job_id=clean_job_id,
-                to_status=JobStatus.FAILED,
-                reason="Background music generation failed."
-            )
-            job.failure_stage = "generating_assets"
-            job.failure_reason = "job_music_failed"
-            db.add(job)
-            db.commit()
+        logger.warning(f"generate_job_music_task attempt failed for job {job_id}: {exc}")
         db.close()
-        raise exc
+        _retry_or_fail(self, exc, clean_job_id, "job_music_failed")
     db.close()
 
 

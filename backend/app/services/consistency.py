@@ -11,6 +11,7 @@ The core rule for cheap models: NEVER let a generator re-invent the character.
    redesign them.
 """
 import logging
+import re
 from typing import Any, Optional, Tuple
 
 from sqlalchemy.orm import Session
@@ -45,6 +46,29 @@ def apply_kit_to_prompt(base_prompt: str, kit: Optional[IdentityKit]) -> str:
         f"CHARACTER (must match this description exactly, same person in every scene): {kit.character_card}\n"
         f"VISUAL STYLE (apply consistently): {kit.style_bible}"
     )
+
+
+_URL_RE = re.compile(r"\(?\bhttps?://\S+\)?")
+
+
+def strip_urls_from_prompt(prompt: str) -> str:
+    """Removes raw URLs the planning LLM sometimes writes into visual prompts
+    (e.g. "using video clip from https://videos.pexels.com/..."). Diffusion
+    models can't fetch URLs — they render the literal characters — and the
+    URL text wastes prompt budget on every provider in the chain.
+    """
+    cleaned = _URL_RE.sub("", prompt)
+    # collapse the dangling lead-ins those URLs leave behind, e.g.
+    # "..., using video clip from \n" or "image sourced from."
+    cleaned = re.sub(
+        r"[,;]?\s*\b(?:using|sourced|taken|inspired)\s+(?:the\s+)?"
+        r"(?:video clips?|videos?|images?|photos?|footage|clips?|stock \w+)?\s*"
+        r"from\s*(?=$|[\n,.])",
+        "",
+        cleaned,
+        flags=re.IGNORECASE | re.MULTILINE,
+    )
+    return re.sub(r"[ \t]{2,}", " ", cleaned).strip(" ,")
 
 
 def _build_image_chain(storage: Any, has_reference: bool) -> list:
@@ -94,7 +118,7 @@ async def generate_consistent_image(
     seed = kit.seed if kit else -1
 
     request = ImageGenerationRequest(
-        prompt=prompt,
+        prompt=strip_urls_from_prompt(prompt),
         negative_prompt=negative_prompt or "",
         aspect_ratio=aspect_ratio,
         seed=seed,
