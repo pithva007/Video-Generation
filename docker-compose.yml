@@ -108,6 +108,10 @@ services:
       - ./temp:/workspace/temp
       - ./storage:/workspace/storage
       - ./logs:/workspace/logs
+      # Test suite mounted so integration tests (real ffmpeg) can run
+      # in-container: docker exec -w /workspace vg_backend python -m pytest tests/integration -q
+      - ./tests:/workspace/tests
+      - ./pytest.ini:/workspace/pytest.ini
     depends_on:
       postgres:
         condition: service_healthy
@@ -158,6 +162,10 @@ services:
       - ./temp:/workspace/temp
       - ./storage:/workspace/storage
       - ./logs:/workspace/logs
+      # Test suite mounted so integration tests (real ffmpeg) can run
+      # in-container: docker exec -w /workspace vg_backend python -m pytest tests/integration -q
+      - ./tests:/workspace/tests
+      - ./pytest.ini:/workspace/pytest.ini
     depends_on:
       postgres:
         condition: service_healthy
