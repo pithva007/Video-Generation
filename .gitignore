@@ -175,3 +175,4 @@ assets/music/*.ogg
 
 # Runtime render outputs
 storage/development/
+storage/prewarmed/
