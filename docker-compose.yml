@@ -112,6 +112,8 @@ services:
       # in-container: docker exec -w /workspace vg_backend python -m pytest tests/integration -q
       - ./tests:/workspace/tests
       - ./pytest.ini:/workspace/pytest.ini
+      # Bundled fonts (captions) + optional CC0 music library
+      - ./assets:/workspace/assets
     depends_on:
       postgres:
         condition: service_healthy
@@ -166,6 +168,8 @@ services:
       # in-container: docker exec -w /workspace vg_backend python -m pytest tests/integration -q
       - ./tests:/workspace/tests
       - ./pytest.ini:/workspace/pytest.ini
+      # Bundled fonts (captions) + optional CC0 music library
+      - ./assets:/workspace/assets
     depends_on:
       postgres:
         condition: service_healthy
