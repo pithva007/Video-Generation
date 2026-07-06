@@ -11,7 +11,7 @@ The core rule for cheap models: NEVER let a generator re-invent the character.
    redesign them.
 """
 import logging
-from typing import Any, Optional
+from typing import Any, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -81,11 +81,14 @@ async def generate_consistent_image(
     aspect_ratio: str,
     storage_path: str,
     kit: Optional[IdentityKit],
-) -> Optional[str]:
+) -> Tuple[Optional[str], Optional[str]]:
     """Generates one scene image through the consistency chain.
 
-    Returns the storage path on success, or None when no image provider is
-    configured/available (callers fall back to prompt-only lanes).
+    Returns a (storage_path, provider_name) tuple on success, or (None, None)
+    when no image provider is configured/available (callers fall back to
+    prompt-only lanes). The provider name is the chain entry that actually
+    served the image, so cost ledgers and asset rows can record the real
+    generator instead of a flat assumption.
     """
     refs = [kit.reference_image_url] if (kit and kit.reference_image_url) else []
     seed = kit.seed if kit else -1
@@ -102,18 +105,18 @@ async def generate_consistent_image(
     chain = _build_image_chain(storage, has_reference=bool(refs))
     if not chain:
         logger.info("No image provider configured (GEMINI_API_KEY / FAL_KEY / FLUX_API_URL all unset); skipping scene image.")
-        return None
+        return None, None
 
     last_error: Optional[Exception] = None
     for name, adapter in chain:
         try:
             logger.info(f"Consistent image generation via '{name}' (refs={len(refs)}, seed={seed})")
             res = await adapter.generate_image(request)
-            return res.image_url or storage_path
+            return res.image_url or storage_path, name
         except (AdapterUnavailableError, ExternalServiceError) as exc:
             logger.warning(f"Image provider '{name}' failed: {exc}. Trying next in chain.")
             last_error = exc
             continue
 
     logger.error(f"All image providers failed for consistent image. Last error: {last_error}")
-    return None
+    return None, None

@@ -122,17 +122,30 @@ class AssetGenerationOrchestrator:
         storage = get_storage_provider()
         image_path = f"{settings.ENVIRONMENT}/{clean_job_id}/generating_assets/image/scene_{scene.scene_index}.png"
 
-        generated_image = await generate_consistent_image(
+        generated_image, image_provider = await generate_consistent_image(
             storage, prompt, negative_prompt, aspect_ratio, image_path, kit
         )
         if generated_image:
             scene.image_url = generated_image
             self.db.add(scene)
+            # Free providers (pollinations, self-hosted flux) must ledger 0.0 —
+            # only externally billed image APIs carry a real per-call estimate.
+            image_costs = {"fal": Decimal("0.0300"), "gemini": Decimal("0.0390")}
+            image_cost = image_costs.get(image_provider, Decimal("0.0000"))
+            self.db.add(GeneratedAsset(
+                job_id=job.id,
+                scene_id=scene.id,
+                asset_type=AssetType.IMAGE,
+                generator_name=image_provider or "unknown",
+                storage_path=generated_image,
+                generation_cost=image_cost,
+                status=AssetStatus.GENERATED
+            ))
             self.db.commit()
             self._log_cost(
                 job_id=clean_job_id,
                 stage=CostStage.IMAGE_GEN,
-                estimated_cost=0.03,
+                estimated_cost=float(image_cost),
                 unit="api_calls"
             )
 

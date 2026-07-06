@@ -226,12 +226,12 @@ class CampaignService:
             f"Full upper-body portrait of the following character, facing camera, neutral background. "
             f"{kit.character_card}\nStyle: {kit.style_bible}"
         )
-        result = await generate_consistent_image(storage, prompt, kit.negative_prompt, campaign.aspect_ratio, ref_path, kit=None)
+        result, provider_name = await generate_consistent_image(storage, prompt, kit.negative_prompt, campaign.aspect_ratio, ref_path, kit=None)
         if result:
             kit.reference_image_url = result
             self.db.add(kit)
             self.db.commit()
-            logger.info(f"Identity kit {kit.id}: master reference image stored at {result}.")
+            logger.info(f"Identity kit {kit.id}: master reference image stored at {result} (via {provider_name}).")
         else:
             logger.warning(f"Identity kit {kit.id}: no image provider available; consistency will rely on card+seed only.")
 
