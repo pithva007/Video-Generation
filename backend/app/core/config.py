@@ -137,6 +137,12 @@ class Settings(BaseSettings):
     GEMINI_TEXT_MODEL: str = "gemini-2.0-flash"
     # Ordered LLM fallback chain; each entry must have its key configured
     LLM_PROVIDER_ORDER: str = "groq,gemini"
+    # Per-scene visual-prompt refinement makes ONE extra LLM call per scene
+    # (planning cost = 1 + N calls). Off by default to conserve scarce free-tier
+    # tokens: the scene breakdown's visual_description is used directly and the
+    # consistency engine still injects the character card verbatim. Turn on only
+    # when token budget is plentiful and you want richer per-scene prompts.
+    PLANNER_REFINE_SCENE_PROMPTS: bool = False
 
     # Logging
     LOG_LEVEL: str = "INFO"

@@ -299,28 +299,44 @@ class PlannerService:
                 elif s_type_str == "cta":
                     s_type = SceneType.CTA
 
-                # Call LLM to engineer detailed visual prompt and resolve grounding citations
-                prompt_res = await self.llm.complete(LLMCompletionRequest(
-                    system_prompt=sys_s,
-                    user_prompt=user_s.format(
-                        raw_description=s_data.get("visual_description", ""),
-                        style=project.style,
-                        aspect_ratio=project.aspect_ratio,
-                        narration_text=s_data.get("narration_text", ""),
-                        research_artifacts=research_artifacts_str
-                    )
-                ))
-                
-                self._log_cost(
-                    job_id=str(job.id),
-                    stage=CostStage.PLANNING,
-                    estimated_cost=self._calc_llm_cost(prompt_res.prompt_tokens, prompt_res.completion_tokens),
-                    unit="tokens"
-                )
+                # Optionally call the LLM to engineer a richer visual prompt and
+                # resolve grounding citations. This is ONE call PER SCENE — off
+                # by default (PLANNER_REFINE_SCENE_PROMPTS) so a video costs one
+                # planning call instead of 1+N against the scarce free-tier
+                # budget. When skipped, the scene breakdown's visual_description
+                # is used directly; the consistency engine injects the character
+                # card verbatim downstream regardless, so quality holds up.
+                if settings.PLANNER_REFINE_SCENE_PROMPTS:
+                    prompt_res = await self.llm.complete(LLMCompletionRequest(
+                        system_prompt=sys_s,
+                        user_prompt=user_s.format(
+                            raw_description=s_data.get("visual_description", ""),
+                            style=project.style,
+                            aspect_ratio=project.aspect_ratio,
+                            narration_text=s_data.get("narration_text", ""),
+                            research_artifacts=research_artifacts_str
+                        )
+                    ))
 
-                prompt_data = json.loads(prompt_res.content)
+                    self._log_cost(
+                        job_id=str(job.id),
+                        stage=CostStage.PLANNING,
+                        estimated_cost=self._calc_llm_cost(prompt_res.prompt_tokens, prompt_res.completion_tokens),
+                        unit="tokens"
+                    )
+                    prompt_data = json.loads(prompt_res.content)
+                else:
+                    # No extra LLM call: build the prompt straight from the plan.
+                    desc = s_data.get("visual_description", "")
+                    prompt_data = {
+                        "visual_prompt": desc,
+                        "camera_notes": "",
+                        "style_notes": project.style,
+                        "linked_artifact_ids": [],
+                    }
+
                 linked_ids = prompt_data.get("linked_artifact_ids", [])
-                
+
                 # Perform factual grounding checks
                 self._validate_factual_grounding(s_data, linked_ids, available_artifact_ids)
 
