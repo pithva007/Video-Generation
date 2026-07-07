@@ -146,6 +146,45 @@ async def test_fallback_all_fail_raises_with_last_error():
 # build_llm_chain factory
 # --------------------------------------------------------------------------
 
+def _groq_ok(content='{"ok":true}'):
+    return MagicMock(
+        status_code=200, text="ok",
+        json=MagicMock(return_value={
+            "choices": [{"message": {"content": content}}],
+            "usage": {"prompt_tokens": 5, "completion_tokens": 5},
+        }),
+    )
+
+
+@pytest.mark.asyncio
+async def test_groq_json_mode_injects_json_word_when_absent():
+    # regression: Groq 400s in JSON mode unless the word "json" appears in the
+    # messages. Keyword-extraction prompts don't contain it → must be injected.
+    provider = GroqLLMProvider(api_key="gk")
+    req = LLMCompletionRequest(
+        system_prompt="Extract keywords.", user_prompt="Topic: honey bees",
+        temperature=0.5, max_tokens=512, response_format="json",
+    )
+    with patch("httpx.AsyncClient.post", new=AsyncMock(return_value=_groq_ok())) as mock_post:
+        await provider.complete(req)
+    sys_msg = mock_post.await_args.kwargs["json"]["messages"][0]["content"]
+    assert "json" in sys_msg.lower()
+    assert mock_post.await_args.kwargs["json"]["response_format"] == {"type": "json_object"}
+
+
+@pytest.mark.asyncio
+async def test_groq_json_mode_leaves_prompt_untouched_when_word_present():
+    provider = GroqLLMProvider(api_key="gk")
+    req = LLMCompletionRequest(
+        system_prompt="Return a JSON array of hooks.", user_prompt="bees",
+        temperature=0.5, max_tokens=512, response_format="json",
+    )
+    with patch("httpx.AsyncClient.post", new=AsyncMock(return_value=_groq_ok())) as mock_post:
+        await provider.complete(req)
+    sys_msg = mock_post.await_args.kwargs["json"]["messages"][0]["content"]
+    assert sys_msg == "Return a JSON array of hooks."  # no injected suffix
+
+
 def test_build_chain_groq_gemini_when_key_present():
     with patch.object(settings, "LLM_PROVIDER_ORDER", "groq,gemini"), \
          patch.object(settings, "GEMINI_API_KEY", "gk"):

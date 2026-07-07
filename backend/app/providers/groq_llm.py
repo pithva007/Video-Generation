@@ -47,12 +47,21 @@ class GroqLLMProvider(LLMProvider):
                 "Content-Type": "application/json",
             }
 
+            system_prompt = request.system_prompt or ""
+            # Groq's JSON mode (response_format=json_object) hard-rejects (400)
+            # any request whose messages don't contain the literal word "json".
+            # Some prompts (e.g. keyword extraction) don't, so guarantee it.
+            if request.response_format == "json" and "json" not in (
+                system_prompt + (request.user_prompt or "")
+            ).lower():
+                system_prompt = (system_prompt + "\nRespond with a single valid JSON object.").strip()
+
             data = {
                 "model": self.model_name,
                 "max_tokens": request.max_tokens,
                 "temperature": request.temperature,
                 "messages": [
-                    {"role": "system", "content": request.system_prompt},
+                    {"role": "system", "content": system_prompt},
                     {"role": "user", "content": request.user_prompt},
                 ],
             }
