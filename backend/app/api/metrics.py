@@ -8,6 +8,7 @@ from backend.app.api.dependencies import require_workspace_owner
 from backend.app.models.job import JobStatusHistory
 from backend.app.models.project import CostLedger, CostStage
 from backend.app.services.circuit_breaker import redis_client
+from backend.app.core.config import settings
 
 router = APIRouter(prefix="/metrics", tags=["metrics"])
 logger = logging.getLogger(__name__)
@@ -122,4 +123,31 @@ def get_pipeline_metrics(
         },
         "circuit_breakers": circuit_states,
         "queue_depths": queue_depths
+    }
+
+
+@router.get("/throughput", dependencies=[Depends(require_workspace_owner)])
+def get_throughput_ceiling(
+    duration_seconds: float = 30.0,
+    target_videos_per_minute: float = 50.0,
+) -> Dict[str, Any]:
+    """Reports how many videos/minute this configuration can actually sustain, and why.
+
+    Worth checking before planning a large batch. The ceiling is set almost entirely by
+    the image stage: on the keyless Pollinations tier every generation serialises behind
+    one fleet-wide Redis lock, so throughput is capped by the rate limit and adding
+    workers only lengthens the queue.
+    """
+    from backend.app.services.throughput import estimate_ceiling, explain_target
+
+    ceiling = estimate_ceiling(duration_seconds)
+    return {
+        "image_provider": settings.IMAGE_PROVIDER,
+        "scenes_per_video": ceiling.scenes_per_video,
+        "images_per_minute": round(ceiling.images_per_minute, 2),
+        "videos_per_minute": round(ceiling.videos_per_minute, 2),
+        "videos_per_hour": round(ceiling.videos_per_hour, 1),
+        "bottleneck": ceiling.bottleneck,
+        "detail": ceiling.detail,
+        "verdict": explain_target(target_videos_per_minute, duration_seconds),
     }

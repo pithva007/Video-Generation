@@ -114,6 +114,60 @@ class Settings(BaseSettings):
     CAMPAIGN_DISPATCH_SPACING_SECONDS: int = 2
     CAMPAIGN_MAX_VARIATIONS: int = 100
 
+    # --- Throughput ---
+    # Concurrent image tasks across the whole worker fleet. Must match the Celery
+    # worker's --concurrency (docker-compose) times the number of worker replicas,
+    # or the throughput model lies about the ceiling.
+    #
+    # Raising this does NOTHING while IMAGE_PROVIDER=pollinations: that tier serialises
+    # every generation behind one fleet-wide Redis lock, so extra workers just queue.
+    # See services/throughput.py — the image stage sets the ceiling for the whole
+    # pipeline, and it is ~40x short of 50 videos/min on the keyless tier.
+    WORKER_CONCURRENCY: int = 2
+
+    # --- Spend guard ---
+    # Paid lanes are cheap per clip and brutal at scale: 500 variations x 6 scenes on
+    # Replicate i2v is ~$750 of video generation, dispatched in a single loop. The
+    # CostLedger only records spend after it happens, so these caps reject BEFORE any
+    # paid work is queued. The free 'motion' lane prices to $0 and always passes.
+    SPEND_GUARD_ENABLED: bool = True
+    MAX_CAMPAIGN_SPEND_USD: float = 25.0  # single campaign; catches the fat-fingered 500
+    DAILY_SPEND_CAP_USD: float = 100.0  # rolling 24h; catches the slow bleed of many small ones
+
+    # --- Replicate image-to-video (premium lane) ---
+    # Image-to-video, not text-to-video: the still is generated once with the pinned
+    # IdentityKit character/seed and the video model may only ANIMATE it. A t2v model
+    # redraws the subject every scene, which is what makes generated video look
+    # generated. REPLICATE_WAN_MODEL remains the (weaker) t2v fallback.
+    #
+    # Model slugs and their input schemas drift often — verify at replicate.com/explore
+    # before trusting these defaults. The image input is named differently per model
+    # (Kling: start_image, Minimax: first_frame_image), hence REPLICATE_I2V_IMAGE_PARAM.
+    # THESE COST REAL MONEY per generation. See CampaignLane before enabling.
+    I2V_PROVIDER: str = "fal"  # fal, replicate — which engine drives the i2v lane
+    REPLICATE_I2V_MODEL: str = "kwaivgi/kling-v1.6-standard"
+    REPLICATE_I2V_IMAGE_PARAM: str = "start_image"
+    REPLICATE_I2V_EXTRA_INPUT: str = "{}"  # extra model-specific JSON params merged into the payload
+    REPLICATE_I2V_COST_PER_CLIP: float = 0.25  # ledgered per clip; update if you switch models
+
+    # --- Hook Intelligence ---
+    # Meta's Ad Library API is the only ToS-clean programmatic window onto live ad
+    # creative, but it is far narrower than it looks. Read before relying on it:
+    #   - It exposes NO clicks, CTR, watch-time, or spend for commercial ads. Those
+    #     numbers are private. Any "virality score" built on it would be invented.
+    #   - ad_type=ALL (commercial ads) returns results ONLY when ad_reached_countries
+    #     is an EU member state or the UK. Everywhere else it silently serves
+    #     political/social-issue ads only.
+    # What it DOES give us is the creative plus its run dates, and an advertiser who
+    # is still paying to run a creative after N days is the strongest public proxy
+    # that it converts. Longevity is the signal; everything else is inference.
+    META_ACCESS_TOKEN: Optional[str] = None
+    META_AD_LIBRARY_COUNTRIES: str = "GB,IE,DE,FR,NL"  # must be EU/UK or commercial ads return empty
+    # Below this, an ad has not survived long enough to distinguish a winner from
+    # something the advertiser has not switched off yet.
+    META_MIN_DAYS_RUNNING: int = 21
+    META_AD_LIBRARY_PAGE_SIZE: int = 50
+
     # --- Engagement Upgrade (Phase C) ---
     # Word-level animated captions burned at render time from the pipeline's
     # word timestamps. "minimal" keeps the legacy SRT lower-thirds.

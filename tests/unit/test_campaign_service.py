@@ -235,6 +235,37 @@ async def test_fanout_campaign_dispatches_project_per_variation(db_session, seed
 
 
 @pytest.mark.asyncio
+async def test_fanout_rejects_an_oversized_paid_campaign_before_spending(db_session, seeded_workspace):
+    """The guard must fire ahead of _ensure_reference_image, which already costs money
+    on the premium image lanes — and before a single project row is written."""
+    from backend.app.exceptions.custom_exceptions import BudgetExceededError
+
+    ws, user = seeded_workspace
+    campaign = _seed_campaign(db_session, ws, user, variation_count=500)
+    campaign.lane = "i2v"
+    campaign.duration = 30.0
+    db_session.commit()
+
+    service = CampaignService(db_session, _mock_llm())
+    with patch.object(CampaignService, "_ensure_reference_image", new=AsyncMock()) as mock_ref, \
+         patch.object(CampaignService, "generate_variations", new=AsyncMock()) as mock_vars, \
+         patch.object(CampaignService, "_create_and_dispatch_job") as mock_dispatch, \
+         patch.object(settings, "I2V_PROVIDER", "replicate"), \
+         patch.object(settings, "REPLICATE_I2V_COST_PER_CLIP", 0.25), \
+         patch.object(settings, "MAX_CAMPAIGN_SPEND_USD", 25.0), \
+         patch.object(settings, "IMAGE_PROVIDER", "pollinations"), \
+         patch.object(settings, "TTS_PROVIDER", "kokoro_local"):
+        with pytest.raises(BudgetExceededError, match="per-campaign cap"):
+            await service.fanout_campaign(str(campaign.id))
+
+    # Nothing paid may have run, and nothing may have been queued.
+    mock_ref.assert_not_awaited()
+    mock_vars.assert_not_awaited()
+    mock_dispatch.assert_not_called()
+    assert db_session.query(Project).filter_by(campaign_id=campaign.id).count() == 0
+
+
+@pytest.mark.asyncio
 async def test_fanout_campaign_failure_marks_campaign_failed(db_session, seeded_workspace):
     ws, user = seeded_workspace
     campaign = _seed_campaign(db_session, ws, user)

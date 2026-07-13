@@ -5,6 +5,7 @@ from backend.app.models.job import Job, JobLog, WorkerStatus, RenderQueue, JobSt
 from backend.app.models.audit_log import AuditLog
 from backend.app.models.workspace import Organization, Workspace, WorkspaceMembership, WorkspaceRole
 from backend.app.models.campaign import Campaign, CampaignLane, CampaignStatus, IdentityKit
+from backend.app.models.hook import HookArchetype, HookPattern, HookSourceType
 
 __all__ = [
     "Base",
@@ -36,4 +37,7 @@ __all__ = [
     "CampaignLane",
     "CampaignStatus",
     "IdentityKit",
+    "HookArchetype",
+    "HookPattern",
+    "HookSourceType",
 ]

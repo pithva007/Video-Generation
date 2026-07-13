@@ -149,3 +149,20 @@ class CircuitOpenError(ExternalServiceError):
         self.error_code = "CIRCUIT_OPEN"
         self.status_code = 503
 
+
+class BudgetExceededError(BaseAppException):
+    """Exception raised when projected spend would breach a configured cap.
+
+    Deliberately raised BEFORE any paid work is dispatched. A CostLedger entry only
+    records money that has already left the account; on a paid lane a single runaway
+    campaign can bill four figures, so the cap has to reject up front rather than
+    report after the fact.
+    """
+    def __init__(self, message: str, details: Optional[Dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            error_code="BUDGET_EXCEEDED",
+            status_code=402,  # Payment Required — the same code the provider returns
+            details=details
+        )
+

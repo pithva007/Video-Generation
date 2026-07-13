@@ -161,6 +161,10 @@ class AssetGenerationOrchestrator:
             campaign = self.db.query(Campaign).filter_by(id=project.campaign_id).first()
             if campaign:
                 lane = campaign.lane
+        # A promoted project outranks its campaign: the campaign fanned out cheaply,
+        # and this one video earned the expensive lane on its own merits.
+        if getattr(project, "lane_override", None):
+            lane = project.lane_override
         # Campaign "t2v" means the legacy text-to-video chain, which must still
         # honor the platform's configured provider (replicate/hf_space/...).
         if lane == "t2v":
@@ -170,8 +174,17 @@ class AssetGenerationOrchestrator:
         if lane == "motion":
             adapters = [("kenburns", KenBurnsAdapter(storage))]
         elif lane in ("i2v", "fal_i2v"):
-            from backend.app.providers.fal_adapter import FalI2VAdapter
-            adapters = [("fal_i2v", FalI2VAdapter(storage)), ("kenburns", KenBurnsAdapter(storage))]
+            # Both engines animate the SAME pinned still, so they are interchangeable
+            # here. Ken Burns stays appended as the last resort: if the paid engine is
+            # down or out of credit, the scene still ships with motion rather than
+            # failing the whole job on a held frame.
+            if settings.I2V_PROVIDER == "replicate":
+                from backend.app.providers.replicate_i2v import ReplicateI2VProvider
+                adapters = [("replicate_i2v", ReplicateI2VProvider(storage))]
+            else:
+                from backend.app.providers.fal_adapter import FalI2VAdapter
+                adapters = [("fal_i2v", FalI2VAdapter(storage))]
+            adapters.append(("kenburns", KenBurnsAdapter(storage)))
         else:
             if lane == "replicate":
                 adapters.append(("replicate_wan", ReplicateWanProvider(storage)))
@@ -189,7 +202,9 @@ class AssetGenerationOrchestrator:
         video_asset = None
         chosen_generator = None
 
-        video_costs = {"hf_space": Decimal("0.0000"), "kenburns": Decimal("0.0000"), "fal_i2v": Decimal("0.0500")}
+        # Prices come from services.pricing, which the SpendGuard also reads. A second
+        # copy here is how a budget cap drifts away from the bill it is supposed to cap.
+        from backend.app.services.pricing import video_cost_per_clip
 
         for name, adapter in adapters:
             try:
@@ -209,7 +224,7 @@ class AssetGenerationOrchestrator:
                 self._log_cost(
                     job_id=clean_job_id,
                     stage=CostStage.video_gen,
-                    estimated_cost=float(video_costs.get(name, Decimal("0.1500"))),
+                    estimated_cost=float(video_cost_per_clip(name)),
                     unit="api_calls"
                 )
 
@@ -233,7 +248,7 @@ class AssetGenerationOrchestrator:
             asset_type=AssetType.VIDEO_CLIP,
             generator_name=chosen_generator,
             storage_path=video_asset.video_url,
-            generation_cost=video_costs.get(chosen_generator, Decimal("0.1500")),
+            generation_cost=video_cost_per_clip(chosen_generator),
             status=AssetStatus.GENERATED
         )
         self.db.add(asset)
@@ -293,7 +308,9 @@ class AssetGenerationOrchestrator:
                 unit="api_calls"
             )
 
-            # Write GeneratedAsset
+            # Write GeneratedAsset. Carry the TTS engine's own word timings through to
+            # the renderer: it is the only place they exist, and without them captions
+            # fall back to uniform spacing and drift out of sync with the speech.
             asset = GeneratedAsset(
                 job_id=job.id,
                 scene_id=scene.id,
@@ -301,7 +318,8 @@ class AssetGenerationOrchestrator:
                 generator_name=tts_generator_names.get(settings.TTS_PROVIDER, "xtts"),
                 storage_path=voice_res.audio_url,
                 generation_cost=voice_cost,
-                status=AssetStatus.GENERATED
+                status=AssetStatus.GENERATED,
+                word_timestamps=[w.model_dump() for w in voice_res.word_timestamps] or None,
             )
             self.db.add(asset)
             

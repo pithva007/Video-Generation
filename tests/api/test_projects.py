@@ -58,3 +58,69 @@ def test_get_project_download_link(client: TestClient, db_session: Session):
     data = response.json()
     assert "download_url" in data
     assert "expires_at" in data
+
+
+def _seed_project(client: TestClient) -> str:
+    """Creates a project through the API and returns its id."""
+    res = client.post("/api/v1/projects", json={
+        "title": "A hook that worked",
+        "script": "This variation actually held attention to the end.",
+        "duration": 30.0,
+        "aspect_ratio": "9:16",
+        "style": "cinematic",
+    })
+    assert res.status_code == 201
+    return res.json()["id"]
+
+
+def test_promote_endpoint_queues_a_premium_rerender(client: TestClient):
+    """The draft-cheap/promote-winners flow, end to end through the API."""
+    from unittest.mock import MagicMock, patch
+    from backend.app.core.config import settings
+
+    project_id = _seed_project(client)
+
+    chain = MagicMock()
+    chain.apply_async.return_value = MagicMock(id="task-1")
+
+    with patch("backend.app.workers.orchestrator.build_pipeline_chain", return_value=chain), \
+         patch.object(settings, "I2V_PROVIDER", "replicate"), \
+         patch.object(settings, "REPLICATE_I2V_COST_PER_CLIP", 0.25), \
+         patch.object(settings, "IMAGE_PROVIDER", "pollinations"), \
+         patch.object(settings, "TTS_PROVIDER", "kokoro_local"), \
+         patch.object(settings, "DAILY_SPEND_CAP_USD", 100.0):
+        res = client.post(f"/api/v1/projects/{project_id}/promote", json={"lane": "i2v"})
+
+    assert res.status_code == 202
+    body = res.json()
+    assert body["lane"] == "i2v"
+    # The caller is told what it will cost BEFORE the render runs: 6 scenes x $0.25.
+    assert body["projected_cost_usd"] == 1.5
+    assert body["job_id"]
+
+
+def test_promote_over_budget_is_rejected_with_402(client: TestClient):
+    """A promotion that would breach the cap must be refused, not silently billed."""
+    from unittest.mock import MagicMock, patch
+    from backend.app.core.config import settings
+
+    project_id = _seed_project(client)
+
+    chain = MagicMock()
+    chain.apply_async.return_value = MagicMock(id="task-2")
+
+    with patch("backend.app.workers.orchestrator.build_pipeline_chain", return_value=chain), \
+         patch.object(settings, "I2V_PROVIDER", "replicate"), \
+         patch.object(settings, "REPLICATE_I2V_COST_PER_CLIP", 0.25), \
+         patch.object(settings, "IMAGE_PROVIDER", "pollinations"), \
+         patch.object(settings, "TTS_PROVIDER", "kokoro_local"), \
+         patch.object(settings, "DAILY_SPEND_CAP_USD", 0.50):  # cheaper than one video
+        res = client.post(f"/api/v1/projects/{project_id}/promote", json={"lane": "i2v"})
+
+    assert res.status_code == 402, "over-budget promotion must map to Payment Required"
+
+
+def test_promote_to_a_free_lane_is_rejected(client: TestClient):
+    project_id = _seed_project(client)
+    res = client.post(f"/api/v1/projects/{project_id}/promote", json={"lane": "motion"})
+    assert res.status_code == 422
