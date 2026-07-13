@@ -15,6 +15,7 @@ from backend.app.models.job import Job, JobStatus
 from backend.app.models.project import Project, Scene, ScenePrompt, ResearchArtifact, CostLedger, CostStage, SceneType, SceneStatus
 from backend.app.providers import LLMProvider, LLMCompletionRequest
 from backend.app.services.job_state_machine import JobStateMachine
+from backend.app.services.hook_library import HookLibraryService
 from backend.app.repositories.job import job_repository
 from backend.app.repositories.project import project_repository
 
@@ -60,6 +61,7 @@ class PlannerService:
         self.db = db
         self.llm = llm
         self.state_machine = JobStateMachine(db)
+        self.hooks = HookLibraryService(db)
 
     def _log_cost(self, job_id: Any, stage: CostStage, estimated_cost: float, unit: str) -> None:
         """Logs execution cost to the CostLedger."""
@@ -115,8 +117,11 @@ class PlannerService:
                     f"Validation failed: Scene links non-existent or hallucinated ResearchArtifact ID '{linked_id}'."
                 )
 
-    def _hash_plan_key(self, title: str, script: str, style: str) -> str:
-        combined = f"{title}:{script}:{style}"
+    def _hash_plan_key(self, title: str, script: str, style: str, hook_patterns: str = "") -> str:
+        # The offered hook patterns condition the plan, so they are part of its cache
+        # identity. Without them, refreshing the corpus would keep serving plans whose
+        # hooks were written against patterns we no longer believe in.
+        combined = f"{title}:{script}:{style}:{hook_patterns}"
         h = hashlib.sha256(combined.encode("utf-8")).hexdigest()
         return f"llm_plan:{h}"
 
@@ -130,8 +135,18 @@ class PlannerService:
         if not project:
             raise NotFoundError("Project not found.")
 
+        # Hook patterns are selected before the cache check because they feed the cache
+        # key: a plan built against a stale corpus must not be served after a refresh.
+        hook_patterns = self.hooks.select_for_topic(limit=6)
+        hook_patterns_str = self.hooks.format_for_prompt(hook_patterns)
+        if not hook_patterns:
+            logger.warning(
+                "hook_gap: corpus is empty, planner is improvising the hook. "
+                "Seed it with HookLibraryService.seed_from_source()."
+            )
+
         # Hash inputs to check cache
-        plan_key = self._hash_plan_key(project.title, project.script, project.style)
+        plan_key = self._hash_plan_key(project.title, project.script, project.style, hook_patterns_str)
         cached_plan = None
         try:
             cached_plan_raw = redis_client.get(plan_key)
@@ -249,7 +264,8 @@ class PlannerService:
                             target_duration=project.duration,
                             aspect_ratio=project.aspect_ratio,
                             style=project.style,
-                            research_artifacts=research_artifacts_str
+                            research_artifacts=research_artifacts_str,
+                            hook_patterns=hook_patterns_str
                         )
                     ))
                     
@@ -284,6 +300,30 @@ class PlannerService:
 
             if not artifacts:
                 logger.info("planning_gap: No grounding research artifacts available to guide this scene plan.")
+
+            # Attribute the plan back to the hook pattern the LLM picked, so the corpus
+            # can learn from outcomes later. select_for_topic offers at most one pattern
+            # per archetype, so the archetype the LLM names identifies it unambiguously.
+            chosen_archetype = next(
+                (s.get("hook_archetype") for s in scenes_list if str(s.get("scene_type", "")).lower() == "hook"),
+                None,
+            )
+            if chosen_archetype:
+                by_archetype: Dict[str, Any] = {}
+                for p in hook_patterns:
+                    by_archetype.setdefault(p.archetype.value, p)
+                chosen_pattern = by_archetype.get(str(chosen_archetype).lower())
+                if chosen_pattern:
+                    self.hooks.record_usage(chosen_pattern)
+                    project.hook_label = chosen_pattern.archetype.value
+                    self.db.commit()
+                else:
+                    logger.warning(
+                        f"hook_gap: LLM returned archetype '{chosen_archetype}' which was not among the "
+                        f"{len(hook_patterns)} patterns offered. Hook is unattributed; corpus cannot learn from it."
+                    )
+            elif hook_patterns:
+                logger.warning("hook_gap: LLM omitted hook_archetype. Hook is unattributed; corpus cannot learn from it.")
 
             created_scenes = []
             sys_s, user_s = get_prompt_templates("scene_prompt.md", "SCENE_PROMPT_SYSTEM_PROMPT")

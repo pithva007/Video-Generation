@@ -26,6 +26,9 @@ from backend.app.providers.local_storage import LocalStorageProvider
 from backend.app.providers.s3_storage import S3StorageProvider
 from backend.app.providers.queue import QueueProvider
 from backend.app.providers.celery_queue import CeleryQueueProvider
+from backend.app.providers.hook_source import HookSource, HookSourceRequest, HookSourceResponse, HookPatternItem
+from backend.app.providers.curated_hooks import CuratedHookSource
+from backend.app.providers.meta_ad_library import MetaAdLibraryHookSource
 
 __all__ = [
     "LLMProvider",
@@ -77,4 +80,10 @@ __all__ = [
     "S3StorageProvider",
     "QueueProvider",
     "CeleryQueueProvider",
+    "HookSource",
+    "HookSourceRequest",
+    "HookSourceResponse",
+    "HookPatternItem",
+    "CuratedHookSource",
+    "MetaAdLibraryHookSource",
 ]

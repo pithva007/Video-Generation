@@ -166,6 +166,12 @@ class CampaignService:
         if not campaign:
             raise NotFoundError(f"Campaign {campaign_id} not found.")
 
+        # Cost the campaign BEFORE anything paid is queued. _ensure_reference_image
+        # already spends money on the premium image lanes, so the cap has to clear
+        # ahead of it, not merely ahead of the fan-out loop.
+        from backend.app.services.spend_guard import SpendGuard
+        projected_cost = SpendGuard(self.db).check_campaign(campaign)
+
         campaign.status = CampaignStatus.FANNING_OUT.value
         self.db.add(campaign)
         self.db.commit()
@@ -200,7 +206,10 @@ class CampaignService:
             campaign.status = CampaignStatus.DISPATCHED.value
             self.db.add(campaign)
             self.db.commit()
-            logger.info(f"Campaign {campaign.id}: dispatched {dispatched} video pipelines ({spacing}s stagger).")
+            logger.info(
+                f"Campaign {campaign.id}: dispatched {dispatched} video pipelines "
+                f"({spacing}s stagger, projected cost ${projected_cost:.2f})."
+            )
             return dispatched
         except Exception as exc:
             campaign.status = CampaignStatus.FAILED.value

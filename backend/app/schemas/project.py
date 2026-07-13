@@ -91,3 +91,19 @@ class ProjectListItem(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class PromoteRequest(BaseModel):
+    lane: str = Field(
+        default="i2v",
+        description="Premium lane to re-render on. Only 'i2v' (image-to-video) today.",
+    )
+
+
+class PromoteResponse(BaseModel):
+    """A promotion is a paid re-render, so the projected cost is returned up front."""
+
+    job_id: UUID
+    project_id: UUID
+    lane: str
+    projected_cost_usd: float

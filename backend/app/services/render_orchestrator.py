@@ -27,6 +27,64 @@ RESOLUTION_MAP = {
     "1:1": (1080, 1080)
 }
 
+
+def map_words_to_timeline(scene_word_specs: List[tuple], fade_used: float) -> List[WordTimestamp]:
+    """Lays each scene's word timings onto the final concatenated timeline.
+
+    Each crossfade overlaps adjacent scenes by `fade_used` seconds, so scene i starts
+    at sum(previous durations) - i*fade_used rather than at the naive cumulative sum.
+
+    Prefers the TTS engine's own per-word timings when the lane supplies them. Falls
+    back to spreading words evenly across the clip when it does not — which is a real
+    compromise, not a neutral one: uniform spacing gives "extraordinarily" exactly as
+    much screen time as "a", so word-level captions visibly drift against the speech.
+
+    Today only the ElevenLabs lane returns true alignments; kokoro_local, piper and
+    replicate_xtts all synthesize uniform estimates internally, so they land in the
+    same place either way. Closing that gap on the free lane needs a real forced-
+    alignment pass (the current WhisperAdapter does no ASR — it only formats SRT).
+
+    Args:
+        scene_word_specs: Per scene, (narration_text, voice_duration, scene_duration,
+            tts_word_timestamps or None).
+        fade_used: Crossfade overlap between adjacent scenes, in seconds.
+
+    Returns:
+        Word timestamps in global timeline order.
+    """
+    global_word_timestamps: List[WordTimestamp] = []
+    scene_start = 0.0
+
+    for narration, voice_duration, scene_duration, tts_words in scene_word_specs:
+        if tts_words:
+            for w in tts_words:
+                global_word_timestamps.append(
+                    WordTimestamp(
+                        word=w["word"],
+                        start_time=scene_start + w["start_time"],
+                        end_time=scene_start + w["end_time"],
+                    )
+                )
+        else:
+            words = narration.split()
+            word_dur = voice_duration / max(len(words), 1)
+            logger.warning(
+                f"caption_sync: no TTS word timings for this scene; captions fall back to "
+                f"uniform {word_dur:.3f}s/word spacing and will drift against the speech."
+            )
+            for w_idx, word in enumerate(words):
+                global_word_timestamps.append(
+                    WordTimestamp(
+                        word=word,
+                        start_time=scene_start + w_idx * word_dur,
+                        end_time=scene_start + (w_idx + 1) * word_dur,
+                    )
+                )
+        scene_start += scene_duration - fade_used
+
+    return global_word_timestamps
+
+
 class RenderOrchestrator:
     """Service coordinates video file assembly, audio mixing, subtitle burning, and storage finalization."""
 
@@ -106,7 +164,7 @@ class RenderOrchestrator:
             
             # Step A: Process scene-by-scene visual + audio mixing
             scene_mixed_paths = []
-            scene_word_specs = []  # (narration_text, voice_duration, scene_duration)
+            scene_word_specs = []  # (narration_text, voice_duration, scene_duration, tts_word_timestamps)
             timeline_offset = 0.0
 
             for idx, scene in enumerate(scenes):
@@ -164,7 +222,9 @@ class RenderOrchestrator:
                 # Mix voiceover onto scaled scene video clip
                 self.composer.mix_voiceover_on_video(local_fitted, local_voice, local_mixed)
                 scene_mixed_paths.append(local_mixed)
-                scene_word_specs.append((scene.narration_text or "", voice_duration, scene_duration))
+                scene_word_specs.append(
+                    (scene.narration_text or "", voice_duration, scene_duration, voice_asset.word_timestamps)
+                )
                 timeline_offset += scene_duration
 
             # Step B: Concatenate scene clips — crossfade transitions when
@@ -187,20 +247,7 @@ class RenderOrchestrator:
             # Map word timestamps onto the final timeline. Each crossfade
             # overlaps the scenes by fade_used seconds, so scene i starts at
             # sum(previous durations) - i*fade_used.
-            global_word_timestamps = []
-            scene_start = 0.0
-            for narration, voice_duration, scene_duration in scene_word_specs:
-                words = narration.split()
-                word_dur = voice_duration / max(len(words), 1)
-                for w_idx, word in enumerate(words):
-                    global_word_timestamps.append(
-                        WordTimestamp(
-                            word=word,
-                            start_time=scene_start + w_idx * word_dur,
-                            end_time=scene_start + (w_idx + 1) * word_dur
-                        )
-                    )
-                scene_start += scene_duration - fade_used
+            global_word_timestamps = map_words_to_timeline(scene_word_specs, fade_used)
             timeline_offset -= fade_used * max(0, len(scene_word_specs) - 1)
 
             # Step C: Mix backing music under video

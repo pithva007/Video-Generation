@@ -172,8 +172,18 @@ async def test_llm_plan_cache_rehydration(db_session: Session):
     db_session.add(history_init)
     db_session.commit()
 
-    # Seed plan cache in Redis
-    plan_key = f"llm_plan:{hashlib_sha256(project.title, project.script, project.style)}"
+    # Initialize service with a mock LLM that should NOT be called
+    mock_llm = MagicMock()
+    mock_llm.complete = AsyncMock()
+
+    planner = PlannerService(db=db_session, llm=mock_llm)
+
+    # Derive the cache key from the planner itself rather than re-deriving the hash
+    # here. The key now also covers the hook patterns offered to the plan, and a
+    # second copy of that formula in the test is exactly what silently drifts.
+    hook_patterns_str = planner.hooks.format_for_prompt(planner.hooks.select_for_topic(limit=6))
+    plan_key = planner._hash_plan_key(project.title, project.script, project.style, hook_patterns_str)
+
     cached_payload = [
         {
             "scene": {
@@ -198,11 +208,6 @@ async def test_llm_plan_cache_rehydration(db_session: Session):
     if redis_client:
         redis_client.setex(plan_key, 3600, json.dumps(cached_payload))
 
-    # Initialize service with a mock LLM that should NOT be called
-    mock_llm = MagicMock()
-    mock_llm.complete = AsyncMock()
-    
-    planner = PlannerService(db=db_session, llm=mock_llm)
     scenes = await planner.plan_and_persist_scenes(str(job_id))
 
     # Assertions
@@ -223,7 +228,3 @@ async def test_llm_plan_cache_rehydration(db_session: Session):
     if redis_client:
         redis_client.delete(plan_key)
 
-def hashlib_sha256(title: str, script: str, style: str) -> str:
-    combined = f"{title}:{script}:{style}"
-    return hashlib.sha256(combined.encode("utf-8")).hexdigest()
-import hashlib
