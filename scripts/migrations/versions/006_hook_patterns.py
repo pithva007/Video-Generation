@@ -16,29 +16,18 @@ down_revision = '005_campaigns_identity'
 branch_labels = None
 depends_on = None
 
-hook_archetype_enum = sa.Enum(
-    'curiosity_gap', 'negativity_bias', 'contrarian', 'stat_shock',
-    'direct_callout', 'open_loop', 'authority_leak',
-    name='hook_archetype_enum',
-)
-
-hook_source_enum = sa.Enum(
-    'curated', 'meta_ad_library', 'first_party',
-    name='hook_source_enum',
-)
-
 
 def upgrade() -> None:
-    bind = op.get_bind()
-    hook_archetype_enum.create(bind, checkfirst=True)
-    hook_source_enum.create(bind, checkfirst=True)
-
+    # String columns, not native Postgres ENUM types — this matches how every other
+    # enum in the schema is stored (see 001: scene_type, asset_type are String(50)),
+    # and the ORM's SQLEnum handles validation on the Python side. Introducing a native
+    # enum here would also make every future archetype an ALTER TYPE migration.
     op.create_table(
         'hook_patterns',
         sa.Column('id', sa.UUID(), nullable=False),
         sa.Column('template', sa.Text(), nullable=False),
-        sa.Column('archetype', hook_archetype_enum, nullable=False),
-        sa.Column('source', hook_source_enum, nullable=False),
+        sa.Column('archetype', sa.String(length=50), nullable=False),
+        sa.Column('source', sa.String(length=50), nullable=False),
         sa.Column('source_ref', sa.String(length=1024), nullable=True),
         sa.Column('evidence_note', sa.Text(), nullable=True),
         sa.Column('days_running', sa.Integer(), nullable=True),
@@ -76,8 +65,8 @@ def upgrade() -> None:
             'hook_patterns',
             sa.column('id', sa.UUID()),
             sa.column('template', sa.Text()),
-            sa.column('archetype', hook_archetype_enum),
-            sa.column('source', hook_source_enum),
+            sa.column('archetype', sa.String()),
+            sa.column('source', sa.String()),
             sa.column('evidence_note', sa.Text()),
             sa.column('prior_score', sa.Float()),
             sa.column('times_used', sa.Integer()),
@@ -114,7 +103,3 @@ def downgrade() -> None:
     op.drop_index('ix_hook_patterns_source', table_name='hook_patterns')
     op.drop_index('ix_hook_patterns_archetype', table_name='hook_patterns')
     op.drop_table('hook_patterns')
-
-    bind = op.get_bind()
-    hook_source_enum.drop(bind, checkfirst=True)
-    hook_archetype_enum.drop(bind, checkfirst=True)
