@@ -1,9 +1,14 @@
 from uuid import UUID
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query
-from backend.app.schemas.project import ProjectCreate, ProjectUpdate, ProjectResponse, ProjectListItem
+from sqlalchemy.orm import Session
+from backend.app.schemas.project import (
+    ProjectCreate, ProjectUpdate, ProjectResponse, ProjectListItem, PromoteRequest, PromoteResponse
+)
 from backend.app.schemas.download import DownloadResponse
+from backend.app.core.database import get_db
 from backend.app.services.project import ProjectService
+from backend.app.services.promotion import PromotionService
 from backend.app.services.storage import StorageService
 from backend.app.models.user import User
 from backend.app.api.dependencies import get_current_user, get_project_service, get_storage_service, get_active_workspace
@@ -112,4 +117,35 @@ async def get_project_download_link(
         project_id=project.id,
         download_url=url,
         expires_at=datetime.now(timezone.utc) + timedelta(hours=1)
+    )
+
+
+@router.post("/{project_id}/promote", response_model=PromoteResponse, status_code=status.HTTP_202_ACCEPTED)
+async def promote_project(
+    project_id: UUID,
+    payload: PromoteRequest,
+    current_user: User = Depends(get_current_user),
+    workspace_id: UUID = Depends(get_active_workspace),
+    project_service: ProjectService = Depends(get_project_service),
+    db: Session = Depends(get_db),
+) -> PromoteResponse:
+    """Re-renders a proven video on a paid, higher-fidelity lane.
+
+    This is the second half of the draft-cheap/promote-winners flow: fan a campaign out
+    across the free Ken Burns lane, see which hooks actually hold attention, then spend
+    image-to-video money only on those. Reuses the project's existing script and scenes,
+    since the creative is what earned the promotion.
+
+    Costs real money. Rejected with 402 if it would breach the configured spend caps.
+    """
+    # Scope the project to the caller's workspace before spending anything on it.
+    await project_service.get_project(str(project_id), str(workspace_id))
+
+    job, projected = PromotionService(db).promote(str(project_id), lane=payload.lane)
+
+    return PromoteResponse(
+        job_id=job.id,
+        project_id=project_id,
+        lane=payload.lane,
+        projected_cost_usd=float(projected),
     )
