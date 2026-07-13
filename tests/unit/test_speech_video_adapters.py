@@ -2,6 +2,7 @@
 free HF Space LTX-Video provider. Network/model layers are mocked; the
 adapters' request shaping, fallback ordering and storage writes are real.
 """
+import base64
 import sys
 import types
 from io import BytesIO
@@ -48,31 +49,47 @@ async def test_elevenlabs_requires_api_key():
             await adapter.generate_speech(_speech_request())
 
 
+def _aligned_response(text: str, seconds_per_char: float = 0.05):
+    """Builds a /with-timestamps payload with a character alignment for `text`."""
+    chars = list(text)
+    starts = [i * seconds_per_char for i in range(len(chars))]
+    ends = [(i + 1) * seconds_per_char for i in range(len(chars))]
+    res = MagicMock(status_code=200)
+    res.json.return_value = {
+        "audio_base64": base64.b64encode(b"mp3_bytes").decode(),
+        "alignment": {
+            "characters": chars,
+            "character_start_times_seconds": starts,
+            "character_end_times_seconds": ends,
+        },
+    }
+    return res
+
+
 @pytest.mark.asyncio
 async def test_elevenlabs_success_pins_kit_voice():
     storage = _mock_storage()
-    res_ok = MagicMock(status_code=200, content=b"mp3_bytes")
+    text = "Bees can recognize human faces."
     with patch.object(settings, "ELEVENLABS_API_KEY", "xi_key"), \
-         patch("httpx.AsyncClient.post", new=AsyncMock(return_value=res_ok)) as mock_post, \
-         patch.object(ElevenLabsTTSAdapter, "_probe_duration", return_value=2.5):
+         patch("httpx.AsyncClient.post", new=AsyncMock(return_value=_aligned_response(text))) as mock_post:
         adapter = ElevenLabsTTSAdapter(storage)
         res = await adapter.generate_speech(_speech_request())
 
     assert res.audio_url == "test/voice/scene_0.mp3"
-    assert res.duration_seconds == 2.5
-    assert res.word_timestamps == []  # whisper aligns downstream
+    # Word timings now come back from the synthesizer's own alignment rather than
+    # being discarded and re-guessed downstream.
+    assert [w.word for w in res.word_timestamps] == ["Bees", "can", "recognize", "human", "faces."]
+    assert res.duration_seconds == pytest.approx(len(text) * 0.05)
     # the kit-pinned voice_id ends up in the URL, not the generic default
-    assert "/text-to-speech/pinned_voice_123" in mock_post.await_args.args[0]
+    assert "/text-to-speech/pinned_voice_123/with-timestamps" in mock_post.await_args.args[0]
     storage.upload.assert_awaited_once()
 
 
 @pytest.mark.asyncio
 async def test_elevenlabs_generic_voice_falls_back_to_configured_default():
-    res_ok = MagicMock(status_code=200, content=b"mp3")
     with patch.object(settings, "ELEVENLABS_API_KEY", "xi_key"), \
          patch.object(settings, "ELEVENLABS_VOICE_ID", "workspace_default_voice"), \
-         patch("httpx.AsyncClient.post", new=AsyncMock(return_value=res_ok)) as mock_post, \
-         patch.object(ElevenLabsTTSAdapter, "_probe_duration", return_value=1.0):
+         patch("httpx.AsyncClient.post", new=AsyncMock(return_value=_aligned_response("hi"))) as mock_post:
         adapter = ElevenLabsTTSAdapter(_mock_storage())
         await adapter.generate_speech(_speech_request(voice_profile_id="default", storage_path=None))
     assert "/text-to-speech/workspace_default_voice" in mock_post.await_args.args[0]
@@ -89,20 +106,6 @@ async def test_elevenlabs_http_and_network_errors():
         with patch("httpx.AsyncClient.post", new=AsyncMock(side_effect=httpx.ConnectError("net"))):
             with pytest.raises(ExternalServiceError, match="Network error"):
                 await adapter.generate_speech(_speech_request())
-
-
-def test_elevenlabs_probe_duration_estimates_on_ffprobe_failure():
-    adapter = ElevenLabsTTSAdapter(_mock_storage())
-    with patch("backend.app.providers.elevenlabs_tts.subprocess.run", side_effect=OSError("no ffprobe")):
-        # 32000 bytes / 16000.0 = 2.0s estimate
-        assert adapter._probe_duration(b"x" * 32000) == 2.0
-
-
-def test_elevenlabs_probe_duration_parses_ffprobe_output():
-    adapter = ElevenLabsTTSAdapter(_mock_storage())
-    proc = MagicMock(stdout="3.21\n")
-    with patch("backend.app.providers.elevenlabs_tts.subprocess.run", return_value=proc):
-        assert adapter._probe_duration(b"mp3") == 3.21
 
 
 # --------------------------------------------------------------------------

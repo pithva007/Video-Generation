@@ -1,7 +1,7 @@
 import uuid
 from enum import Enum
 from datetime import datetime, timezone
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, Text, BigInteger, Boolean, Numeric, Enum as SQLEnum
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, Text, BigInteger, Boolean, Numeric, JSON, Enum as SQLEnum
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from backend.app.models.base import Base
@@ -82,6 +82,11 @@ class Project(Base):
     campaign_id = Column(UUID(as_uuid=True), ForeignKey("campaigns.id", ondelete="SET NULL"), nullable=True, index=True)
     identity_kit_id = Column(UUID(as_uuid=True), ForeignKey("identity_kits.id", ondelete="SET NULL"), nullable=True, index=True)
     hook_label = Column(String(100), nullable=True)
+    # Lets ONE proven video be re-rendered on an expensive lane without dragging its
+    # whole campaign along. This is the "draft cheap, promote winners" pivot: fan out
+    # 500 variations on the free Ken Burns lane, find the 3 whose hooks actually hold
+    # attention, and spend Kling money only on those. Overrides Campaign.lane.
+    lane_override = Column(String(20), nullable=True)
     status = Column(String(20), default="DRAFT", nullable=False)
     is_deleted = Column(Boolean, default=False, nullable=False)
     deleted_at = Column(DateTime(timezone=True), nullable=True)
@@ -191,6 +196,12 @@ class GeneratedAsset(Base):
     storage_path = Column(String(512), nullable=False)
     generation_cost = Column(Numeric(10, 4), nullable=True)
     status = Column(SQLEnum(AssetStatus, name="asset_status_enum"), default=AssetStatus.PENDING, nullable=False)
+    # Real per-word timings from the TTS engine, on VOICEOVER assets. The synthesizer
+    # knows exactly where it placed each word; without persisting that, the renderer
+    # can only space words uniformly across the clip, which visibly desyncs captions
+    # from the speech (a long word gets the same screen time as "a").
+    # Shape: [{"word": str, "start_time": float, "end_time": float}, ...]
+    word_timestamps = Column(JSON, nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
     # Relationships
