@@ -61,8 +61,22 @@ class HookPattern(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     template = Column(Text, nullable=False)
-    archetype = Column(SQLEnum(HookArchetype, name="hook_archetype_enum"), nullable=False, index=True)
-    source = Column(SQLEnum(HookSourceType, name="hook_source_enum"), nullable=False, index=True)
+    # values_callable pins the stored string to the member's VALUE ("curiosity_gap"),
+    # not its NAME ("CURIOSITY_GAP"), which is what SQLAlchemy would otherwise persist.
+    # The distinction is invisible until something writes the column outside the ORM —
+    # e.g. the seed in migration 006 — at which point the two disagree and every read
+    # blows up on a LookupError. It also keeps the DB readable and matches the value the
+    # LLM sees in the planner prompt.
+    archetype = Column(
+        SQLEnum(HookArchetype, name="hook_archetype_enum", values_callable=lambda e: [m.value for m in e]),
+        nullable=False,
+        index=True,
+    )
+    source = Column(
+        SQLEnum(HookSourceType, name="hook_source_enum", values_callable=lambda e: [m.value for m in e]),
+        nullable=False,
+        index=True,
+    )
 
     # Provenance, so any ranking decision can be audited back to an observation.
     source_ref = Column(String(1024), nullable=True)  # e.g. a Meta ad_archive_id
