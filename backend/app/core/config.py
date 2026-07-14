@@ -198,6 +198,15 @@ class Settings(BaseSettings):
     # when token budget is plentiful and you want richer per-scene prompts.
     PLANNER_REFINE_SCENE_PROMPTS: bool = False
 
+    # Split each scene concept into a still prompt, a motion prompt, and overlay
+    # instructions (see prompts/asset_decomposition_prompt.md). Costs ONE extra LLM call
+    # per scene — the same 1+N shape as PLANNER_REFINE_SCENE_PROMPTS — but defaults ON,
+    # because the alternative is worse than expensive: handing one prompt to both the
+    # diffusion model and the video model bakes hologram/UI/text language into the still
+    # as garbled pseudo-lettering, and a video with fake writing in it is unwatchable at
+    # any price. Turn off only if the token budget is truly exhausted.
+    ASSET_DECOMPOSITION_ENABLED: bool = True
+
     # Logging
     LOG_LEVEL: str = "INFO"
     LOG_FORMAT: str = "json"  # json, console

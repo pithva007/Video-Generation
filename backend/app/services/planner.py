@@ -15,6 +15,7 @@ from backend.app.models.job import Job, JobStatus
 from backend.app.models.project import Project, Scene, ScenePrompt, ResearchArtifact, CostLedger, CostStage, SceneType, SceneStatus
 from backend.app.providers import LLMProvider, LLMCompletionRequest
 from backend.app.services.job_state_machine import JobStateMachine
+from backend.app.services.asset_decomposer import AssetDecomposer
 from backend.app.services.hook_library import HookLibraryService
 from backend.app.repositories.job import job_repository
 from backend.app.repositories.project import project_repository
@@ -62,6 +63,7 @@ class PlannerService:
         self.llm = llm
         self.state_machine = JobStateMachine(db)
         self.hooks = HookLibraryService(db)
+        self.decomposer = AssetDecomposer(llm)
 
     def _log_cost(self, job_id: Any, stage: CostStage, estimated_cost: float, unit: str) -> None:
         """Logs execution cost to the CostLedger."""
@@ -325,6 +327,27 @@ class PlannerService:
             elif hook_patterns:
                 logger.warning("hook_gap: LLM omitted hook_archetype. Hook is unattributed; corpus cannot learn from it.")
 
+            # Split every scene into a still prompt, a motion prompt and overlay
+            # instructions — in ONE call for the whole video, not one per scene. The image
+            # model and the video model need different language, and neither can render
+            # text: asked for a hologram or a caption, a diffusion model emits garbled
+            # pseudo-lettering, which is the loudest "AI generated" tell there is.
+            decomposed: Dict[int, Any] = {}
+            if settings.ASSET_DECOMPOSITION_ENABLED:
+                try:
+                    decomposed = await self.decomposer.decompose_scenes(
+                        scenes=scenes_list,
+                        style=project.style,
+                        aspect_ratio=project.aspect_ratio,
+                    )
+                except Exception as exc:
+                    # Degrade to the shared prompt rather than fail the job. A slightly
+                    # worse-looking scene beats no scene at all.
+                    logger.warning(
+                        f"asset_decomposition failed: {exc}. Falling back to a single "
+                        f"shared prompt for both the image and video models."
+                    )
+
             created_scenes = []
             sys_s, user_s = get_prompt_templates("scene_prompt.md", "SCENE_PROMPT_SYSTEM_PROMPT")
             refined_prompts_to_cache = []
@@ -375,6 +398,13 @@ class PlannerService:
                         "linked_artifact_ids": [],
                     }
 
+                # Attach this scene's decomposed artifacts, if the batch produced them.
+                assets = decomposed.get(s_index)
+                if assets:
+                    prompt_data["image_prompt"] = assets.image_prompt
+                    prompt_data["video_prompt"] = assets.video_prompt
+                    prompt_data["overlay_instructions"] = assets.overlay_instructions
+
                 linked_ids = prompt_data.get("linked_artifact_ids", [])
 
                 # Perform factual grounding checks
@@ -402,6 +432,9 @@ class PlannerService:
                     visual_prompt=prompt_data.get("visual_prompt", s_data.get("visual_description", "")),
                     camera_notes=prompt_data.get("camera_notes", ""),
                     style_notes=prompt_data.get("style_notes", ""),
+                    image_prompt=prompt_data.get("image_prompt"),
+                    video_prompt=prompt_data.get("video_prompt"),
+                    overlay_instructions=prompt_data.get("overlay_instructions") or None,
                     duration_seconds=scene.duration_seconds
                 )
                 

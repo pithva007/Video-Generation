@@ -154,6 +154,17 @@ class ScenePrompt(Base):
     visual_prompt = Column(Text, nullable=False)
     camera_notes = Column(Text, nullable=True)
     style_notes = Column(Text, nullable=True)
+
+    # One prompt cannot serve both a diffusion model and a video model. The image model
+    # ignores motion verbs; the video model gains nothing from lens jargon; and asking
+    # either for text or UI produces garbled pseudo-lettering that reads as "AI slop"
+    # instantly. So the scene concept is decomposed into three artifacts that each go to
+    # exactly one consumer, and the digital elements are composited afterwards where they
+    # can be crisp. Nullable: scenes planned before this existed still render off
+    # visual_prompt, and the decomposition stage is opt-in.
+    image_prompt = Column(Text, nullable=True)  # photoreal STILL only — no motion, no text
+    video_prompt = Column(Text, nullable=True)  # motion/camera only
+    overlay_instructions = Column(JSON, nullable=True)  # list[str] composited post-render
     duration_seconds = Column(Float, nullable=False)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
