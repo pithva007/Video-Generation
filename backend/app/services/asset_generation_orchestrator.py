@@ -107,8 +107,21 @@ class AssetGenerationOrchestrator:
         )
 
         kit = load_identity_kit(self.db, project)
-        base_prompt = scene.visual_prompt or scene.visual_description or "A beautiful cinematic visual."
-        prompt = apply_kit_to_prompt(base_prompt, kit)
+
+        # The image model and the video model need DIFFERENT prompts. Feeding one string
+        # to both means the diffusion model silently discards the camera verbs while the
+        # video model gets nothing from "35mm lens, shallow depth of field" — and any
+        # hologram/UI/text language in the concept gets baked into the still as garbled
+        # pseudo-lettering, which is the loudest "AI generated" tell there is.
+        # AssetDecomposer splits them; fall back to the shared prompt when a scene was
+        # planned before decomposition existed (or when it is switched off).
+        sp = scene.scene_prompt
+        shared = scene.visual_prompt or scene.visual_description or "A beautiful cinematic visual."
+        image_base = (sp.image_prompt if sp and sp.image_prompt else None) or shared
+        video_base = (sp.video_prompt if sp and sp.video_prompt else None) or shared
+
+        prompt = apply_kit_to_prompt(image_base, kit)  # still generation
+        video_prompt_text = apply_kit_to_prompt(video_base, kit)  # motion generation
         negative_prompt = (kit.negative_prompt if kit else "") or ""
         seed = kit.seed if kit else -1
         aspect_ratio = project.aspect_ratio
@@ -210,7 +223,10 @@ class AssetGenerationOrchestrator:
             try:
                 logger.info(f"Attempting video generation for scene {scene_id} using {name}...")
                 vid_res = await adapter.generate_video(VideoGenerationRequest(
-                    prompt=prompt,
+                    # Motion prompt, not the still prompt. The video model needs verbs
+                    # ("slow dolly-in"), not the lens and lighting terms that produced
+                    # the frame it is animating.
+                    prompt=video_prompt_text,
                     negative_prompt=negative_prompt,
                     aspect_ratio=aspect_ratio,
                     duration_seconds=scene.duration_seconds or 3.0,

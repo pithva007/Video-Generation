@@ -36,6 +36,38 @@ def _pattern(**kwargs) -> HookPattern:
     return HookPattern(**defaults)
 
 
+# --- schema / migration agreement ------------------------------------------
+
+@pytest.mark.parametrize(
+    "column,enum_cls",
+    [("archetype", HookArchetype), ("source", HookSourceType)],
+)
+def test_enum_columns_persist_values_not_member_names(column, enum_cls):
+    """The ORM must store the member VALUE ("curiosity_gap"), not its NAME.
+
+    SQLAlchemy persists the NAME by default. That is invisible while everything goes
+    through the ORM, and it detonates the moment something writes the column from
+    outside it — which migration 006 does, seeding the curated corpus with .value.
+    The two then disagree and every subsequent read dies on LookupError.
+
+    Caught only by running the real migration against Postgres; the suite's SQLite
+    create_all + ORM-seeded fixtures agree with themselves either way.
+    """
+    col_type = HookPattern.__table__.c[column].type
+    assert set(col_type.enums) == {m.value for m in enum_cls}, (
+        f"{column} column would persist member names, not values; migration 006 seeds values"
+    )
+
+
+def test_curated_seed_values_are_all_loadable_archetypes():
+    """Every value the migration writes must map back to a member the ORM can hydrate."""
+    from backend.app.providers.curated_hooks import _CURATED_PATTERNS
+
+    for p in _CURATED_PATTERNS:
+        assert HookArchetype(p.archetype.value) is p.archetype
+        assert HookSourceType(p.source.value) is p.source
+
+
 # --- content hashing -------------------------------------------------------
 
 def test_content_hash_ignores_slot_naming_and_whitespace():
@@ -324,7 +356,10 @@ async def test_planner_injects_hook_patterns_and_attributes_the_choice(db_sessio
     planner = PlannerService(db_session, llm)
     await planner.plan_and_persist_scenes(str(job.id))
 
-    sent_prompt = llm.complete.call_args.args[0].user_prompt
+    # The FIRST call is the scene breakdown; later calls are asset decomposition, which
+    # is a separate stage with its own prompt. Reading call_args (the last call) would
+    # inspect the wrong one.
+    sent_prompt = llm.complete.call_args_list[0].args[0].user_prompt
     assert "Proven Hook Patterns" in sent_prompt
     assert "negativity_bias" in sent_prompt, "the corpus never reached the planner prompt"
 

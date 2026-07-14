@@ -18,9 +18,16 @@ def mock_llm():
 def _refine_scene_prompts_on():
     """These tests exercise the per-scene visual-prompt REFINEMENT path, which
     is opt-in (PLANNER_REFINE_SCENE_PROMPTS, default off to save tokens). Pin
-    it on here; the default single-call path has its own dedicated test below."""
+    it on here; the default single-call path has its own dedicated test below.
+
+    Asset decomposition is pinned OFF for the same reason in reverse: it adds one
+    more LLM call to the sequence, and these tests assert against an exact list of
+    mocked responses. It is a separate stage with its own suite
+    (tests/unit/test_asset_decomposer.py), so letting it consume a response here
+    would only obscure what these tests are actually checking."""
     from backend.app.core.config import settings
-    with patch.object(settings, "PLANNER_REFINE_SCENE_PROMPTS", True):
+    with patch.object(settings, "PLANNER_REFINE_SCENE_PROMPTS", True), \
+         patch.object(settings, "ASSET_DECOMPOSITION_ENABLED", False):
         yield
 
 
@@ -136,7 +143,11 @@ async def test_planner_default_skips_per_scene_refinement(db_session: Session, m
         ),
     ]
 
-    with patch.object(settings, "PLANNER_REFINE_SCENE_PROMPTS", False):
+    # Decomposition is a separate concern with its own tests; switch it off here so this
+    # test keeps asserting exactly what it was written to assert — that the PER-SCENE
+    # refinement path stays off, i.e. planning does not degrade into 1+N calls.
+    with patch.object(settings, "PLANNER_REFINE_SCENE_PROMPTS", False), \
+         patch.object(settings, "ASSET_DECOMPOSITION_ENABLED", False):
         service = PlannerService(db_session, mock_llm)
         scenes = await service.plan_and_persist_scenes(str(job_id))
 
