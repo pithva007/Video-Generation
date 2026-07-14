@@ -356,7 +356,10 @@ async def test_planner_injects_hook_patterns_and_attributes_the_choice(db_sessio
     planner = PlannerService(db_session, llm)
     await planner.plan_and_persist_scenes(str(job.id))
 
-    sent_prompt = llm.complete.call_args.args[0].user_prompt
+    # The FIRST call is the scene breakdown; later calls are asset decomposition, which
+    # is a separate stage with its own prompt. Reading call_args (the last call) would
+    # inspect the wrong one.
+    sent_prompt = llm.complete.call_args_list[0].args[0].user_prompt
     assert "Proven Hook Patterns" in sent_prompt
     assert "negativity_bias" in sent_prompt, "the corpus never reached the planner prompt"
 
