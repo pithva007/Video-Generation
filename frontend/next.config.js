@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: 'standalone',
+  // 'standalone' produces the `node server.js` bundle the Docker image runs. Vercel
+  // builds and serves Next its own way and does not want a standalone output, so only
+  // emit it when we are NOT on Vercel (Vercel sets VERCEL=1 during the build).
+  output: process.env.VERCEL ? undefined : 'standalone',
   eslint: {
     ignoreDuringBuilds: true,
   },

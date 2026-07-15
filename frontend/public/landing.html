@@ -321,7 +321,9 @@
   <div class="links">
     <span class="only-desktop">Bangalore</span>
     <a href="#work" data-nav>Work</a>
-    <a href="#contact" class="cta" data-nav>Start a project</a>
+    <!-- Contact us -> WhatsApp. href is set from WHATSAPP_NUMBER by the script below;
+         no data-nav, so the rail handler ignores it and the link opens WhatsApp. -->
+    <a class="cta js-wa" target="_blank" rel="noopener" data-hover>Contact us</a>
     <!-- Real navigation into the product app. NO data-nav, so the rail-scroll
          handler ignores it and the browser follows the href to /studio. -->
     <a href="/studio" class="studio-btn">My Studio</a>
@@ -436,12 +438,14 @@
         <h2 class="reveal">Let's make something.</h2>
         <p class="lede reveal">Send a brief — name the product, what you need, and a budget. I'll come back fast.</p>
         <div class="contact-info reveal">
+          <a class="js-wa" target="_blank" rel="noopener" data-hover>Message us on WhatsApp →</a>
           <a href="mailto:hello@kaireyes.io" data-hover>hello@kaireyes.io →</a>
-          <a href="#" data-hover>@kai_reyes on X →</a>
           <span class="loc">Bangalore</span>
         </div>
       </div>
-      <form class="brief reveal" onsubmit="event.preventDefault();">
+      <!-- Static deploy has no backend, so the brief opens a pre-filled WhatsApp chat
+           instead of POSTing. Wired in the script (id="brief-form"). -->
+      <form class="brief reveal" id="brief-form">
         <div class="field"><label for="f-name">Name or brand</label><input id="f-name" type="text" placeholder="Acme Co."></div>
         <div class="field"><label for="f-need">What you need</label><input id="f-need" type="text" placeholder="One UGC ad, 30 seconds"></div>
         <div class="field"><label for="f-budget">Budget — or “what's your quote”</label><input id="f-budget" type="text" placeholder="$1,500"></div>
@@ -484,6 +488,38 @@
 
 <script>
 (function(){
+  /* ═══════════════════════════════════════════════════════════════════════
+     EDIT THIS ONE LINE → your WhatsApp number, international format, DIGITS ONLY.
+     No "+", no spaces, no dashes. Include the country code.
+        India   +91 98765 43210   ->  "919876543210"
+        US      +1  (415) 555-0100 -> "14155550100"
+     This single value powers the nav "Contact us" button, the WhatsApp link in
+     the contact section, and the "Send brief" form.
+     ═══════════════════════════════════════════════════════════════════════ */
+  const WHATSAPP_NUMBER = "910000000000";
+  const WHATSAPP_GREETING = "Hi Kai — I saw your site and I'd like to talk about a video project.";
+
+  function waLink(text){
+    return "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(text || WHATSAPP_GREETING);
+  }
+  // Point every static WhatsApp link at the composed URL.
+  document.querySelectorAll('.js-wa').forEach(a => { a.href = waLink(); });
+  // The brief form composes a message from its fields and opens WhatsApp.
+  const briefForm = document.getElementById('brief-form');
+  if (briefForm) {
+    briefForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = (document.getElementById('f-name')||{}).value || '';
+      const need = (document.getElementById('f-need')||{}).value || '';
+      const budget = (document.getElementById('f-budget')||{}).value || '';
+      const msg =
+        "Hi Kai, I'd like to start a project.\n" +
+        (name ? ("\nName / brand: " + name) : "") +
+        (need ? ("\nWhat I need: " + need) : "") +
+        (budget ? ("\nBudget: " + budget) : "");
+      window.open(waLink(msg), '_blank', 'noopener');
+    });
+  }
   const rail = document.getElementById('rail');
   const trackWrap = document.getElementById('track-wrap');
   const trackFill = document.getElementById('track-fill');
