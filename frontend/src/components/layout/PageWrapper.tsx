@@ -39,7 +39,8 @@ export function PageWrapper({ children, requireAuth = true }: PageWrapperProps) 
   return (
     <div className="min-h-screen bg-background text-text-primary flex flex-col">
       {requireAuth && <Header />}
-      <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      {/* z-1 keeps page content above the fixed film-grain overlay (z-5, non-interactive). */}
+      <main className="relative z-[1] flex-1 mx-auto w-full max-w-[1360px] px-5 py-14 sm:px-6 lg:px-12">
         {children}
       </main>
     </div>

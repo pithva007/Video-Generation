@@ -6,7 +6,15 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api-client";
 import { useAuth } from "../lib/auth";
 import Link from "next/link";
-import { Plus, Video, Calendar, Clock, ArrowRight, Loader2, Sparkles, Folder } from "lucide-react";
+import { Plus, Video, Calendar, Clock, ArrowRight, Loader2, Sparkles, Play } from "lucide-react";
+
+// Warm radial-gradient placeholders for the card thumbnails — cycled by position,
+// echoing the mockup's nth-child variation so the grid doesn't read as uniform.
+const THUMB_GRADIENTS = [
+  "radial-gradient(140% 100% at 20% 0%, #2a2417 0%, #141310 60%)",
+  "radial-gradient(140% 100% at 80% 0%, #241f14, #101008 60%)",
+  "radial-gradient(140% 100% at 50% 100%, #26200f, #121109 60%)",
+];
 
 export default function DashboardPage() {
   const { user, activeWorkspace } = useAuth();
@@ -30,20 +38,21 @@ export default function DashboardPage() {
     <PageWrapper requireAuth={true}>
       <div className="space-y-8">
         {/* Welcome Banner */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-6">
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6 border-b border-border pb-8">
           <div>
-            <h1 className="text-xl font-bold text-text-primary flex items-center gap-2">
-              <span>Welcome back,</span>
-              <span className="text-accent">{user?.email.split("@")[0]}</span>
+            <h1 className="font-display text-3xl font-semibold tracking-tight">
+              Welcome back, <span className="text-accent">{user?.email.split("@")[0]}</span>
             </h1>
-            <p className="text-xs text-text-secondary mt-1">Select an existing video or initiate a new generation below.</p>
+            <p className="mt-2.5 text-[14.5px] text-text-secondary">
+              Select an existing video or start a new generation below.
+            </p>
           </div>
 
           <Link
             href="/generate"
-            className="inline-flex items-center justify-center gap-1.5 rounded-md bg-accent px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-accent-hover"
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 font-display text-[14.5px] font-medium text-background transition-all duration-300 hover:bg-accent-hover hover:-translate-y-px hover:shadow-btn-glow"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
             <span>New Video</span>
           </Link>
         </div>
@@ -76,62 +85,81 @@ export default function DashboardPage() {
           </div>
         ) : (
           /* Recent Projects Grid */
-          <div className="space-y-6">
+          <div className="space-y-7">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
-                Recent Projects
-              </h2>
-              <Link 
-                href="/projects" 
-                className="text-xs font-medium text-accent hover:underline flex items-center gap-1"
+              <p className="flex items-center gap-2.5 text-[11px] uppercase tracking-[0.2em] text-text-secondary">
+                <span className="h-px w-5 bg-accent" />
+                Recent projects
+              </p>
+              <Link
+                href="/projects"
+                className="group/va inline-flex items-center gap-2 font-display text-[13px] text-accent transition-all"
               >
                 <span>View all</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover/va:translate-x-1" />
               </Link>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {projects.slice(0, 6).map((project) => (
+              {projects.slice(0, 5).map((project, i) => (
                 <Link
                   key={project.id}
                   href={`/projects/${project.id}`}
-                  className="group flex flex-col justify-between rounded-lg border border-border bg-surface p-5 hover:border-accent/40 hover:bg-surface-raised/40 transition-all duration-200"
+                  className="group flex flex-col overflow-hidden rounded-card border border-border bg-surface transition-all duration-[400ms] ease-[cubic-bezier(.16,1,.3,1)] hover:-translate-y-1.5 hover:border-accent-dim hover:shadow-card-hover"
                 >
-                  <div className="space-y-3">
-                    {/* Top Row: visual ratio card placeholder */}
-                    <div className="relative rounded overflow-hidden aspect-video bg-background border border-border/50 flex items-center justify-center text-text-muted transition-colors group-hover:border-border">
-                      <Video className="h-8 w-8 text-text-muted/40 group-hover:scale-115 transition-transform" />
-                      <div className="absolute top-2 right-2 rounded bg-surface-raised border border-border px-1.5 py-0.5 text-[9px] font-mono uppercase tracking-wider">
-                        {project.aspect_ratio}
-                      </div>
-                    </div>
-
-                    <div>
-                      <h3 className="text-sm font-semibold text-text-primary group-hover:text-accent transition-colors truncate">
-                        {project.title}
-                      </h3>
-                      <p className="text-[10px] text-text-secondary line-clamp-2 mt-1 min-h-[32px] font-mono leading-relaxed">
-                        {project.script}
-                      </p>
+                  {/* Thumbnail */}
+                  <div
+                    className="relative flex aspect-[16/10] items-center justify-center border-b border-border"
+                    style={{ background: THUMB_GRADIENTS[i % THUMB_GRADIENTS.length] }}
+                  >
+                    <Video className="h-[34px] w-[34px] text-text-muted opacity-70 transition-all duration-300 group-hover:text-accent group-hover:opacity-100" />
+                    <span className="absolute right-3 top-3 rounded-[5px] border border-border bg-background/65 px-2 py-1 text-[10.5px] tabular-nums tracking-wide text-text-secondary backdrop-blur-sm">
+                      {project.aspect_ratio}
+                    </span>
+                    <div className="absolute left-1/2 top-1/2 flex h-[46px] w-[46px] -translate-x-1/2 -translate-y-1/2 scale-[.85] items-center justify-center rounded-full border border-accent text-accent opacity-0 transition-all duration-300 group-hover:scale-100 group-hover:opacity-100">
+                      <Play className="h-3.5 w-3.5 fill-current" />
                     </div>
                   </div>
 
-                  {/* Footer Stats */}
-                  <div className="flex items-center justify-between border-t border-border/50 pt-3 mt-4 text-[10px] text-text-muted">
-                    <div className="flex items-center gap-3">
-                      <div className="flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        <span>{project.duration}s</span>
-                      </div>
-                      <div className="capitalize">{project.style}</div>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Calendar className="h-3 w-3" />
-                      <span>{formatDate(project.created_at)}</span>
+                  {/* Body */}
+                  <div className="flex flex-1 flex-col p-[18px]">
+                    <h3 className="mb-2 truncate font-display text-base font-medium tracking-tight transition-colors group-hover:text-accent">
+                      {project.title}
+                    </h3>
+                    <p className="line-clamp-2 min-h-[40px] text-[13px] leading-relaxed text-text-secondary">
+                      {project.script}
+                    </p>
+
+                    {/* Footer */}
+                    <div className="mt-4 flex items-center justify-between gap-2.5 border-t border-border pt-3.5 text-[11.5px] tabular-nums text-text-muted">
+                      <span className="flex items-center gap-1.5">
+                        <Clock className="h-3 w-3 opacity-75" />
+                        {project.duration}s
+                      </span>
+                      <span className="capitalize text-text-secondary">{project.style}</span>
+                      <span className="flex items-center gap-1.5">
+                        <Calendar className="h-3 w-3 opacity-75" />
+                        {formatDate(project.created_at)}
+                      </span>
                     </div>
                   </div>
                 </Link>
               ))}
+
+              {/* Create-new tile — always reachable inline. Stays visually "empty":
+                  no lift, no shadow, just a border + wash shift on hover. */}
+              <Link
+                href="/generate"
+                className="group flex min-h-full flex-col items-center justify-center gap-3.5 rounded-card border border-dashed border-border p-6 text-center transition-colors duration-300 hover:border-accent hover:bg-accent/[.04]"
+              >
+                <span className="flex h-11 w-11 items-center justify-center rounded-full border border-border text-text-secondary transition-colors duration-300 group-hover:border-accent group-hover:text-accent">
+                  <Plus className="h-[18px] w-[18px]" />
+                </span>
+                <span className="font-display text-sm text-text-secondary transition-colors group-hover:text-text-primary">
+                  New video
+                </span>
+                <span className="text-xs text-text-muted">Start a fresh generation</span>
+              </Link>
             </div>
           </div>
         )}
