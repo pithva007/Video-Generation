@@ -176,3 +176,10 @@ assets/music/*.ogg
 # Runtime render outputs
 storage/development/
 storage/prewarmed/
+
+# frontend/src/lib is application SOURCE (api-client, auth, query-client), not a
+# Python build dir. The bare `lib/` rules above wrongly ignored it, so these files
+# were never committed — which passed locally and in Docker (both copy from disk) but
+# broke the Vercel build, which compiles from the git checkout. Re-include them.
+!frontend/src/lib/
+!frontend/src/lib/**
