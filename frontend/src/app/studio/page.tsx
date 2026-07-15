@@ -1,10 +1,10 @@
 "use client";
 
 import React from "react";
-import { PageWrapper } from "../components/layout/PageWrapper";
+import { PageWrapper } from "../../components/layout/PageWrapper";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "../lib/api-client";
-import { useAuth } from "../lib/auth";
+import { api } from "../../lib/api-client";
+import { useAuth } from "../../lib/auth";
 import Link from "next/link";
 import { Plus, Video, Calendar, Clock, ArrowRight, Loader2, Sparkles, Play } from "lucide-react";
 

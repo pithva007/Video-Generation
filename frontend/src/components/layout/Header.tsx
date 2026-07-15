@@ -15,7 +15,7 @@ export function Header() {
   if (!user) return null;
 
   const tabs = [
-    { href: "/", label: "Dashboard" },
+    { href: "/studio", label: "Dashboard" },
     { href: "/projects", label: "Projects" },
     { href: "/settings", label: "Settings" },
   ];
@@ -25,7 +25,7 @@ export function Header() {
       <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between px-5 sm:px-6 lg:px-12">
         {/* Left: Logo and Main Nav */}
         <div className="flex items-center gap-11">
-          <Link href="/" className="flex items-center gap-2.5 tracking-tight">
+          <Link href="/studio" className="flex items-center gap-2.5 tracking-tight">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-background">
               <Video className="h-4 w-4" />
             </div>

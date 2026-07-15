@@ -20,8 +20,8 @@ export default function JobDetailPage() {
         {/* Top Breadcrumb Header */}
         <div className="flex items-center justify-between border-b border-border pb-4">
           <div className="flex items-center gap-3">
-            <Link 
-              href="/" 
+            <Link
+              href="/studio"
               className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-text-secondary hover:text-text-primary hover:bg-surface-raised transition-colors"
               title="Back to Dashboard"
             >

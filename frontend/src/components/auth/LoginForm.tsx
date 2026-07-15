@@ -34,7 +34,7 @@ export function LoginForm() {
     setError(null);
     try {
       await login(data.email, data.password);
-      const redirectUrl = searchParams.get("redirect") || "/";
+      const redirectUrl = searchParams.get("redirect") || "/studio";
       router.push(redirectUrl);
     } catch (err: any) {
       setError(err.message || "Failed to log in. Please check your credentials.");
