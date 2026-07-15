@@ -56,19 +56,33 @@
   nav{
     position:fixed;top:0;left:0;right:0;z-index:400;
     display:flex;align-items:center;justify-content:space-between;
-    padding:26px clamp(20px,4vw,56px);
+    padding:22px clamp(20px,4vw,56px);
     font-family:var(--fs-display);
   }
-  nav .mark{font-size:18px;font-weight:600;letter-spacing:.02em;}
+  /* Soft top scrim so nav text stays legible over whatever panel scrolls beneath it,
+     without a hard opaque bar that would fight the minimal look. */
+  nav::before{
+    content:'';position:absolute;left:0;right:0;top:0;height:118px;z-index:-1;pointer-events:none;
+    background:linear-gradient(180deg,rgba(14,13,11,.92) 34%,rgba(14,13,11,0));
+  }
+  nav .mark{font-size:18px;font-weight:600;letter-spacing:.02em;white-space:nowrap;}
   nav .mark::after{content:'.';color:var(--accent);}
-  nav .links{display:flex;gap:28px;align-items:center;font-size:12px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;font-family:var(--fs-body);}
-  nav .links a{position:relative;padding-bottom:3px;}
-  nav .links a::after{content:'';position:absolute;left:0;bottom:0;width:0;height:1px;background:var(--accent);transition:width .3s;}
-  nav .links a:hover{color:var(--text);}
-  nav .links a:hover::after{width:100%;}
-  nav .links .cta{border:1px solid var(--line);padding:8px 16px;border-radius:999px;color:var(--text);}
-  nav .links .cta:hover{border-color:var(--accent);}
-  nav .links .cta::after{display:none;}
+  nav .links{display:flex;gap:26px;align-items:center;font-size:12px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;font-family:var(--fs-body);}
+  nav .links a{position:relative;white-space:nowrap;}
+  /* Plain text links (Work, Contact us) share the underline-on-hover treatment. */
+  nav .links a[data-nav],
+  nav .links .nav-contact{padding-bottom:3px;}
+  nav .links a[data-nav]::after,
+  nav .links .nav-contact::after{content:'';position:absolute;left:0;bottom:0;width:0;height:1px;background:var(--accent);transition:width .3s;}
+  nav .links a[data-nav]:hover,
+  nav .links .nav-contact:hover{color:var(--text);}
+  nav .links a[data-nav]:hover::after,
+  nav .links .nav-contact:hover::after{width:100%;}
+
+  /* Contact us — a light text link with a chat glyph, not a heavy pill; keeps the gold
+     "My Studio" as the single prominent CTA instead of two competing buttons. */
+  nav .links .nav-contact{display:inline-flex;align-items:center;gap:7px;color:var(--muted);}
+  nav .links .nav-contact svg{width:15px;height:15px;}
 
   /* My Studio — the one solid-accent button; the entry point into the product app. */
   nav .links .studio-btn{
@@ -294,7 +308,19 @@
   @keyframes nudge{0%,100%{transform:translateX(0);}50%{transform:translateX(6px);}}
 
   @media (max-width:760px){
-    nav .links span.only-desktop{display:none;}
+    /* Nav: drop secondary links, collapse Contact to a round chat-icon button, and
+       shrink the CTA so the whole bar fits one clean row with nothing wrapping. */
+    nav{padding:16px 20px;}
+    nav .links .only-desktop{display:none;}
+    nav .links{gap:12px;}
+    nav .links .nav-contact{
+      width:38px;height:38px;justify-content:center;gap:0;padding:0;
+      border:1px solid var(--line);border-radius:50%;color:var(--muted);
+    }
+    nav .links .nav-contact .nav-contact-txt{display:none;}
+    nav .links .nav-contact::after{display:none;}
+    nav .links .nav-contact svg{width:16px;height:16px;}
+    nav .links .studio-btn{padding:8px 15px;font-size:12px;}
     .hero-visual{display:none;}
     #film .inner{flex-direction:column;align-items:flex-start;gap:30px;}
     .film-frame{width:80vw;}
@@ -320,10 +346,14 @@
   <a href="#hero" class="mark" data-nav>Kai Reyes</a>
   <div class="links">
     <span class="only-desktop">Bangalore</span>
-    <a href="#work" data-nav>Work</a>
+    <a href="#work" class="only-desktop" data-nav>Work</a>
     <!-- Contact us -> WhatsApp. href is set from WHATSAPP_NUMBER by the script below;
-         no data-nav, so the rail handler ignores it and the link opens WhatsApp. -->
-    <a class="cta js-wa" target="_blank" rel="noopener" data-hover>Contact us</a>
+         no data-nav, so the rail handler ignores it and the link opens WhatsApp.
+         On mobile the label collapses to just the chat glyph (a round icon button). -->
+    <a class="js-wa nav-contact" target="_blank" rel="noopener" data-hover aria-label="Contact us on WhatsApp">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H8l-4 4V5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      <span class="nav-contact-txt">Contact us</span>
+    </a>
     <!-- Real navigation into the product app. NO data-nav, so the rail-scroll
          handler ignores it and the browser follows the href to /studio. -->
     <a href="/studio" class="studio-btn">My Studio</a>
