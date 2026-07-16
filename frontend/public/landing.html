@@ -207,6 +207,27 @@
   .film-frame .scan,.film-frame .play-btn,.film-frame .tc,
   .hero-visual .tag{z-index:2;}
   .hero-visual::after{z-index:2;}
+  /* ---------- lightbox player ----------
+     Hover previews stay muted (browsers require it); clicking a card opens the
+     real player here — sound on, native controls, Esc / backdrop / ✕ to close. */
+  .lightbox{
+    position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;
+    background:rgba(14,13,11,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    opacity:0;pointer-events:none;transition:opacity .3s;
+  }
+  .lightbox.open{opacity:1;pointer-events:auto;}
+  .lightbox video{
+    max-width:min(92vw,480px);max-height:86vh;border-radius:14px;
+    border:1px solid var(--line);background:#000;box-shadow:0 30px 80px rgba(0,0,0,.6);
+    transform:scale(.96);transition:transform .3s;
+  }
+  .lightbox.open video{transform:scale(1);}
+  .lightbox .lb-close{
+    position:absolute;top:22px;right:26px;width:42px;height:42px;border-radius:50%;
+    border:1px solid rgba(244,241,232,.35);background:transparent;color:var(--text);
+    font-size:16px;line-height:1;cursor:pointer;transition:background .25s,color .25s;
+  }
+  .lightbox .lb-close:hover{background:var(--accent);color:#0e0d0b;border-color:var(--accent);}
 
   .brand-card{aspect-ratio:16/10;width:min(26vw,340px);}
 
@@ -399,7 +420,7 @@
     <div class="panel-pad gallery-intro">
       <p class="eyebrow reveal">Creations</p>
       <h2 class="reveal">Made by me.</h2>
-      <p class="lede reveal">UGC ads with characters that say it themselves. Hover to preview.</p>
+      <p class="lede reveal">UGC ads with characters that say it themselves. Hover to preview — click to watch with sound.</p>
     </div>
     <div class="gallery-track">
       <div class="g-card reveal" data-hover><div class="grad"></div><div class="pbtn">▶</div><span class="idx">01</span><span class="label">UGC ad</span></div>
@@ -419,7 +440,7 @@
     <div class="panel-pad gallery-intro">
       <p class="eyebrow reveal">For brands</p>
       <h2 class="reveal">For brands.</h2>
-      <p class="lede reveal">Product films and motion, made with AI. Hover to preview.</p>
+      <p class="lede reveal">Product films and motion, made with AI. Hover to preview — click to watch with sound.</p>
     </div>
     <div class="gallery-track">
       <div class="g-card brand-card reveal" data-hover><div class="grad"></div><div class="pbtn">▶</div><span class="idx">01</span><span class="label">Brand film</span></div>
@@ -514,6 +535,11 @@
     <div class="playhead" id="playhead"></div>
     <!-- markers injected by JS -->
   </div>
+</div>
+
+<!-- Fullscreen player: opened by clicking any showcase card, plays with sound -->
+<div class="lightbox" id="lightbox" aria-hidden="true">
+  <button class="lb-close" id="lb-close" aria-label="Close player">✕</button>
 </div>
 
 <script>
@@ -700,6 +726,30 @@
        brands/01.mp4 .. 06.mp4   -> the "For brands" gallery, left to right
      Any file that is absent silently falls back to its gradient placeholder — the
      page never shows a broken frame, so a half-filled folder still looks finished. */
+  /* Fullscreen lightbox: hover previews must stay muted for browsers to allow
+     autoplay, so sound lives here — a click is a user gesture, which unlocks audio. */
+  const lightbox = document.getElementById('lightbox');
+  const lbClose  = document.getElementById('lb-close');
+  let lbVideo = null;
+  function openLightbox(src){
+    closeLightbox();
+    lbVideo = document.createElement('video');
+    lbVideo.src = src; lbVideo.controls = true; lbVideo.autoplay = true;
+    lbVideo.playsInline = true; lbVideo.loop = true;
+    lightbox.appendChild(lbVideo);
+    lightbox.classList.add('open');
+    lightbox.setAttribute('aria-hidden','false');
+    lbVideo.play().catch(()=>{});
+  }
+  function closeLightbox(){
+    if(lbVideo){ lbVideo.pause(); lbVideo.removeAttribute('src'); lbVideo.load(); lbVideo.remove(); lbVideo = null; }
+    lightbox.classList.remove('open');
+    lightbox.setAttribute('aria-hidden','true');
+  }
+  lbClose.addEventListener('click', closeLightbox);
+  lightbox.addEventListener('click', e=>{ if(e.target === lightbox) closeLightbox(); });
+  document.addEventListener('keydown', e=>{ if(e.key === 'Escape') closeLightbox(); });
+
   function attachVideo(host, src, autoplay){
     if(!host) return;
     const v = document.createElement('video');
@@ -708,7 +758,13 @@
     v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;opacity:0;transition:opacity .4s;';
     // Only reveal once the file actually decodes; on 404 / decode error, remove it so
     // the gradient shows through untouched.
-    v.addEventListener('loadeddata', ()=>{ v.style.opacity = '1'; });
+    v.addEventListener('loadeddata', ()=>{
+      v.style.opacity = '1';
+      // Real footage behind this card — clicking it opens the full player with sound.
+      // The muted ambient loop (hero) keeps playing underneath; hover previews pause.
+      host.style.cursor = 'pointer';
+      host.addEventListener('click', ()=>{ if(!autoplay) v.pause(); openLightbox(src); });
+    });
     v.addEventListener('error', ()=>{ v.remove(); });
     host.insertBefore(v, host.firstChild);
     if(autoplay){
