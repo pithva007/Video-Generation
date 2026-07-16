@@ -207,27 +207,22 @@
   .film-frame .scan,.film-frame .play-btn,.film-frame .tc,
   .hero-visual .tag{z-index:2;}
   .hero-visual::after{z-index:2;}
-  /* ---------- lightbox player ----------
-     Hover previews stay muted (browsers require it); clicking a card opens the
-     real player here — sound on, native controls, Esc / backdrop / ✕ to close. */
-  .lightbox{
-    position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;
-    background:rgba(14,13,11,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-    opacity:0;pointer-events:none;transition:opacity .3s;
+  /* ---------- in-place sound playback ----------
+     Hover previews must stay muted (browsers block unmuted autoplay), but a click
+     is a real user gesture — so clicking a card restarts its clip unmuted, right
+     inside the card. The corner speaker button signals that sound is available. */
+  .sbtn{
+    position:absolute;bottom:12px;right:12px;z-index:3;width:34px;height:34px;
+    display:flex;align-items:center;justify-content:center;border-radius:10px;
+    border:1px solid rgba(244,241,232,.3);background:rgba(14,13,11,.6);color:var(--text);
+    cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    transition:transform .25s,background .25s,border-color .25s,color .25s;
   }
-  .lightbox.open{opacity:1;pointer-events:auto;}
-  .lightbox video{
-    max-width:min(92vw,480px);max-height:86vh;border-radius:14px;
-    border:1px solid var(--line);background:#000;box-shadow:0 30px 80px rgba(0,0,0,.6);
-    transform:scale(.96);transition:transform .3s;
-  }
-  .lightbox.open video{transform:scale(1);}
-  .lightbox .lb-close{
-    position:absolute;top:22px;right:26px;width:42px;height:42px;border-radius:50%;
-    border:1px solid rgba(244,241,232,.35);background:transparent;color:var(--text);
-    font-size:16px;line-height:1;cursor:pointer;transition:background .25s,color .25s;
-  }
-  .lightbox .lb-close:hover{background:var(--accent);color:#0e0d0b;border-color:var(--accent);}
+  .sbtn:hover{transform:scale(1.08);background:rgba(14,13,11,.85);}
+  .sbtn.on{background:var(--accent);border-color:var(--accent);color:#0e0d0b;}
+  .sbtn svg{width:15px;height:15px;display:block;}
+  /* While the film plays with sound, its big play button gets out of the way. */
+  .film-frame.sounding .play-btn{opacity:0;pointer-events:none;}
 
   .brand-card{aspect-ratio:16/10;width:min(26vw,340px);}
 
@@ -537,11 +532,6 @@
   </div>
 </div>
 
-<!-- Fullscreen player: opened by clicking any showcase card, plays with sound -->
-<div class="lightbox" id="lightbox" aria-hidden="true">
-  <button class="lb-close" id="lb-close" aria-label="Close player">✕</button>
-</div>
-
 <script>
 (function(){
   /* ═══════════════════════════════════════════════════════════════════════
@@ -726,29 +716,19 @@
        brands/01.mp4 .. 06.mp4   -> the "For brands" gallery, left to right
      Any file that is absent silently falls back to its gradient placeholder — the
      page never shows a broken frame, so a half-filled folder still looks finished. */
-  /* Fullscreen lightbox: hover previews must stay muted for browsers to allow
-     autoplay, so sound lives here — a click is a user gesture, which unlocks audio. */
-  const lightbox = document.getElementById('lightbox');
-  const lbClose  = document.getElementById('lb-close');
-  let lbVideo = null;
-  function openLightbox(src){
-    closeLightbox();
-    lbVideo = document.createElement('video');
-    lbVideo.src = src; lbVideo.controls = true; lbVideo.autoplay = true;
-    lbVideo.playsInline = true; lbVideo.loop = true;
-    lightbox.appendChild(lbVideo);
-    lightbox.classList.add('open');
-    lightbox.setAttribute('aria-hidden','false');
-    lbVideo.play().catch(()=>{});
+  /* In-place sound: hover previews stay muted (browsers block unmuted autoplay),
+     but a click is a user gesture — it restarts the clip unmuted inside its own
+     card. Only one card sounds at a time; clicking it again silences it. */
+  const ICON_SOUND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+  const ICON_SOUND_ON  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>';
+  let sounding = null; // the one card currently playing with sound
+  function stopSound(){
+    if(!sounding) return;
+    const s = sounding; sounding = null;
+    s.v.muted = true; s.v.pause(); s.v.currentTime = 0;
+    s.btn.innerHTML = ICON_SOUND_OFF; s.btn.classList.remove('on');
+    s.host.classList.remove('sounding');
   }
-  function closeLightbox(){
-    if(lbVideo){ lbVideo.pause(); lbVideo.removeAttribute('src'); lbVideo.load(); lbVideo.remove(); lbVideo = null; }
-    lightbox.classList.remove('open');
-    lightbox.setAttribute('aria-hidden','true');
-  }
-  lbClose.addEventListener('click', closeLightbox);
-  lightbox.addEventListener('click', e=>{ if(e.target === lightbox) closeLightbox(); });
-  document.addEventListener('keydown', e=>{ if(e.key === 'Escape') closeLightbox(); });
 
   function attachVideo(host, src, autoplay){
     if(!host) return;
@@ -760,18 +740,32 @@
     // the gradient shows through untouched.
     v.addEventListener('loadeddata', ()=>{
       v.style.opacity = '1';
-      // Real footage behind this card — clicking it opens the full player with sound.
-      // The muted ambient loop (hero) keeps playing underneath; hover previews pause.
+      if(autoplay) return; // the hero stays a silent ambient loop
+      // Real footage behind this card — add the speaker badge and make the whole
+      // card a play-with-sound toggle (the badge itself just inherits the click).
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'sbtn';
+      btn.setAttribute('aria-label','Play clip with sound');
+      btn.innerHTML = ICON_SOUND_OFF;
+      host.appendChild(btn);
       host.style.cursor = 'pointer';
-      host.addEventListener('click', ()=>{ if(!autoplay) v.pause(); openLightbox(src); });
+      host.addEventListener('click', ()=>{
+        const mine = sounding && sounding.v === v;
+        stopSound();
+        if(mine) return; // second click = back to silence
+        v.muted = false; v.currentTime = 0; v.play().catch(()=>{});
+        btn.innerHTML = ICON_SOUND_ON; btn.classList.add('on');
+        host.classList.add('sounding');
+        sounding = {v, btn, host};
+      });
     });
     v.addEventListener('error', ()=>{ v.remove(); });
     host.insertBefore(v, host.firstChild);
     if(autoplay){
       v.autoplay = true; v.play().catch(()=>{});
     } else {
-      host.addEventListener('mouseenter', ()=>v.play().catch(()=>{}));
-      host.addEventListener('mouseleave', ()=>{ v.pause(); v.currentTime = 0; });
+      host.addEventListener('mouseenter', ()=>{ if(v.muted) v.play().catch(()=>{}); });
+      host.addEventListener('mouseleave', ()=>{ if(v.muted){ v.pause(); v.currentTime = 0; } });
     }
   }
   const pad2 = n => String(n).padStart(2,'0');
