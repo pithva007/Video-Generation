@@ -58,7 +58,12 @@ export async function POST(req: NextRequest) {
     // error) so a bot can't tell it was filtered. The field is named "hp" here
     // and rendered with a non-autofill name on the client so genuine visitors —
     // including those with password managers/autofill — never trip it.
-    if (body.hp || body.company) {
+    //
+    // We deliberately do NOT treat a filled "company" as a bot signal: browsers
+    // autofill a field named "company", so the old honeypot silently dropped
+    // real signups. Any lingering client that still sends "company" is written
+    // normally; only the non-autofill "hp" field filters bots.
+    if (body.hp) {
       return NextResponse.json({ success: true });
     }
 
@@ -92,7 +97,10 @@ export async function POST(req: NextRequest) {
 
     const range = encodeURIComponent(`${sheetName}!A:D`);
     const appendRes = await fetch(
-      `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${range}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,
+      // RAW (not USER_ENTERED) so values are stored verbatim — otherwise Sheets
+      // interprets a phone like "+9198..." as a formula/number and drops the
+      // leading "+" (and any leading zeros).
+      `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
       {
         method: "POST",
         headers: {
