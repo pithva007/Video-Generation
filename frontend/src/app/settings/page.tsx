@@ -91,12 +91,12 @@ export default function SettingsPage() {
       <div className="space-y-8 max-w-4xl mx-auto">
         <div className="flex items-center gap-2 border-b border-border pb-4">
           <Settings className="h-5 w-5 text-accent" />
-          <h1 className="text-xl font-bold text-text-primary">Workspace Settings</h1>
+          <h1 className="h-display text-[clamp(26px,4vw,38px)] text-text-primary">Workspace Settings</h1>
         </div>
 
         {/* Section 1: Edit Workspace Profile */}
-        <div className="rounded-lg border border-border bg-surface p-6">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-text-secondary border-b border-border pb-3 mb-4">
+        <div className="rounded-card border border-border bg-surface p-6">
+          <h2 className="eyebrow border-b border-border pb-3 mb-4">
             Workspace Details
           </h2>
           <form onSubmit={handleSaveWorkspace} className="space-y-4 max-w-lg">
@@ -132,9 +132,9 @@ export default function SettingsPage() {
         </div>
 
         {/* Section 2: Members List (Read-only) */}
-        <div className="rounded-lg border border-border bg-surface p-6">
+        <div className="rounded-card border border-border bg-surface p-6">
           <div className="flex items-center justify-between border-b border-border pb-3 mb-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-text-secondary">
+            <h2 className="eyebrow">
               Members & Team
             </h2>
             <div className="flex items-center gap-1 text-[10px] text-text-muted font-mono bg-surface-raised border border-border px-2 py-0.5 rounded">
@@ -156,9 +156,9 @@ export default function SettingsPage() {
         </div>
 
         {/* Section 3: API Key management */}
-        <div className="rounded-lg border border-border bg-surface p-6 space-y-6">
+        <div className="rounded-card border border-border bg-surface p-6 space-y-6">
           <div className="flex items-center justify-between border-b border-border pb-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-text-secondary">
+            <h2 className="eyebrow">
               Developer API Keys
             </h2>
             <Key className="h-4 w-4 text-text-muted" />
@@ -166,7 +166,7 @@ export default function SettingsPage() {
 
           {/* Secure Display created key ONCE */}
           {createdKeyData && (
-            <div className="rounded-lg border border-warning/20 bg-warning/5 p-4 space-y-3">
+            <div className="rounded-card border border-warning/20 bg-warning/5 p-4 space-y-3">
               <div className="flex items-start gap-2 text-warning">
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <div>

@@ -3,48 +3,123 @@
 @import "tailwindcss/utilities";
 
 :root {
-  --background: #0e0d0b;
-  --foreground: #f4f1e8;
+  --background: #17191C;
+  --foreground: #E8E9EC;
 }
 
 body {
-  color: #f4f1e8;
-  background-color: #0e0d0b;
+  color: #E8E9EC;
+  background-color: #17191C;
   min-height: 100vh;
   margin: 0;
   overflow-x: hidden;
 }
 
-/* Film-grain overlay carried from the marketing site — a faint fixed noise wash
-   that gives the flat dark surfaces a tactile, editorial feel. Non-interactive. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 5;
-  pointer-events: none;
-  opacity: 0.045;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
 ::selection {
-  background: #c9a869;
-  color: #0e0d0b;
+  background: #25D366;
+  color: #07301A;
 }
 
-/* Custom scrollbar in the warm palette */
+:focus-visible {
+  outline: 2px solid #25D366;
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* Custom scrollbar in the broadcast palette */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0e0d0b;
+  background: #17191C;
 }
 ::-webkit-scrollbar-thumb {
-  background: #28251e;
+  background: #33373F;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #3a352b;
+  background: #454A54;
+}
+
+/* ── shared broadcast vocabulary ─────────────────────────── */
+
+/* Mono eyebrow label above section headings */
+.eyebrow {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: #6B717B;
+}
+
+/* Condensed uppercase display heading */
+.h-display {
+  font-family: var(--font-display), "Arial Narrow", Impact, sans-serif;
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: .92;
+  letter-spacing: -.005em;
+}
+
+/* SMPTE seven-bar strip (logo, dividers, placeholders) */
+.smpte-bars {
+  display: flex;
+  overflow: hidden;
+}
+.smpte-bars i {
+  flex: 1;
+}
+.smpte-bars i:nth-child(1) { background: #D9DCE1; }
+.smpte-bars i:nth-child(2) { background: #E0C400; }
+.smpte-bars i:nth-child(3) { background: #00BFC8; }
+.smpte-bars i:nth-child(4) { background: #00B050; }
+.smpte-bars i:nth-child(5) { background: #C4009B; }
+.smpte-bars i:nth-child(6) { background: #D42A1E; }
+.smpte-bars i:nth-child(7) { background: #3D4FE6; }
+
+/* Leader sweep shimmer for placeholder frames */
+@media (prefers-reduced-motion: no-preference) {
+  .leader-sweep::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.14) 50%, transparent 62%);
+    background-size: 260% 100%;
+    animation: sweep 3.4s linear infinite;
+  }
+  @keyframes sweep {
+    from { background-position: 180% 0; }
+    to { background-position: -80% 0; }
+  }
+}
+
+/* Broadcast leader wipe-in for the seven-bar menu */
+@keyframes wipe {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+/* Blinking REC dot */
+.rec-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #D42A1E;
+}
+.rec-dot::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: #D42A1E;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rec-dot::before {
+    animation: blink 1.4s steps(1, end) infinite;
+  }
+  @keyframes blink {
+    50% { opacity: .15; }
+  }
 }

@@ -75,12 +75,12 @@ export function ProjectTable({ initialProjects, onDeleteSuccess }: ProjectTableP
             setSearch(e.target.value);
             setCurrentPage(1); // Reset page index on typing
           }}
-          className="w-full rounded-md border border-border bg-surface px-10 py-2 text-sm text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent"
+          className="w-full rounded-chip border border-border bg-surface px-10 py-2 text-sm text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent"
         />
       </div>
 
       {/* Projects Table grid */}
-      <div className="rounded-lg border border-border bg-surface overflow-hidden">
+      <div className="rounded-card border border-border bg-surface overflow-hidden">
         {paginatedProjects.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-12 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-raised border border-border text-text-secondary mb-4">
@@ -94,7 +94,7 @@ export function ProjectTable({ initialProjects, onDeleteSuccess }: ProjectTableP
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-border bg-surface-raised text-[10px] font-semibold uppercase tracking-wider text-text-secondary">
+              <thead className="border-b border-border bg-surface-raised font-mono text-[9px] font-normal uppercase tracking-[.1em] text-text-muted">
                 <tr>
                   <th className="px-6 py-4">Title</th>
                   <th className="px-6 py-4">Duration</th>

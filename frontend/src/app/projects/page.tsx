@@ -25,12 +25,12 @@ export default function ProjectsPage() {
         <div className="flex items-center justify-between border-b border-border pb-4">
           <div className="flex items-center gap-2">
             <FolderOpen className="h-5 w-5 text-accent" />
-            <h1 className="text-xl font-bold text-text-primary">Projects Archive</h1>
+            <h1 className="h-display text-[clamp(26px,4vw,38px)] text-text-primary">Projects Archive</h1>
           </div>
           
           <Link
             href="/generate"
-            className="flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-accent-hover"
+            className="flex items-center gap-1.5 rounded-card bg-accent px-3.5 pt-1.5 pb-1 font-display text-[14px] font-extrabold uppercase text-accent-ink transition-all hover:brightness-110"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Create Project</span>

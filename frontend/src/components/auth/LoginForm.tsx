@@ -42,13 +42,13 @@ export function LoginForm() {
   };
 
   return (
-    <div className="w-full max-w-md rounded-lg border border-border bg-surface p-8 shadow-xl">
+    <div className="w-full max-w-md rounded-card border border-border bg-surface p-8">
       <div className="flex flex-col items-center mb-8">
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent text-white mb-3">
-          <Video className="h-6 w-6" />
-        </div>
-        <h2 className="text-2xl font-bold tracking-tight text-text-primary">Sign in to StudioAI</h2>
-        <p className="text-sm text-text-secondary mt-1">Enter your details to manage your projects</p>
+        <span className="smpte-bars h-2.5 w-32 rounded-[2px] mb-5" aria-hidden="true">
+          <i /><i /><i /><i /><i /><i /><i />
+        </span>
+        <h2 className="h-display text-3xl text-text-primary">Sign in to StudioAI</h2>
+        <p className="font-mono text-[10px] uppercase tracking-[.1em] text-text-muted mt-2.5">Enter your details to manage your projects</p>
       </div>
 
       {error && (
@@ -60,7 +60,7 @@ export function LoginForm() {
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-1.5">
+          <label className="block font-mono text-[10px] font-normal uppercase tracking-[.13em] text-text-muted mb-1.5">
             Email Address
           </label>
           <input
@@ -77,7 +77,7 @@ export function LoginForm() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-1.5">
+          <label className="block font-mono text-[10px] font-normal uppercase tracking-[.13em] text-text-muted mb-1.5">
             Password
           </label>
           <input
@@ -96,7 +96,7 @@ export function LoginForm() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="flex w-full items-center justify-center rounded-md bg-accent py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-hover focus:outline-none disabled:opacity-50"
+          className="flex w-full items-center justify-center rounded-card bg-accent pt-2.5 pb-2 font-display text-[17px] font-extrabold uppercase tracking-[.02em] text-accent-ink transition-all hover:brightness-110 focus:outline-none disabled:opacity-50"
         >
           {isSubmitting ? (
             <Loader2 className="h-4 w-4 animate-spin mr-2" />

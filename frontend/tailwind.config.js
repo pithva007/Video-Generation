@@ -8,43 +8,57 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Warm-dark editorial palette carried over from the marketing site.
-        background: "#0e0d0b",
-        "bg-alt": "#141310",
-        surface: "#18160f",
-        "surface-raised": "#201d14",
-        border: "#28251e",
+        // Broadcast "viewer grey" ground — ported from the Frame Engine design.
+        background: "#17191C",
+        "bg-alt": "#0E0F11", // ink
+        surface: "#202329", // panel
+        "surface-raised": "#282C33", // panel-2
+        border: "#33373F", // line
         accent: {
-          DEFAULT: "#c9a869",
-          hover: "#dcbb84",
-          dim: "#5a4c2f",
+          // The one green that means "go": primary actions only.
+          DEFAULT: "#25D366",
+          hover: "#3BE07A",
+          dim: "#14532D",
+          ink: "#07301A", // text color on green fills
         },
         text: {
-          primary: "#f4f1e8",
-          secondary: "#8c8779",
-          muted: "#5c584c",
+          primary: "#E8E9EC",
+          secondary: "#959BA5",
+          muted: "#6B717B",
         },
-        success: "#10B981",
-        warning: "#F59E0B",
-        error: "#EF4444",
+        // SMPTE 75% colour bars — the palette's accent system.
+        bar: {
+          white: "#D9DCE1",
+          yellow: "#E0C400",
+          cyan: "#00BFC8",
+          green: "#00B050",
+          magenta: "#C4009B",
+          red: "#D42A1E",
+          blue: "#3D4FE6",
+        },
+        success: "#00B050",
+        warning: "#E0C400",
+        error: "#D42A1E",
       },
       fontFamily: {
-        // Space Grotesk (display) for headings/nav/buttons/card titles; Inter for body.
-        // Loaded as CSS vars in layout.tsx. Never mix — display face never used for paragraph copy.
-        sans: ["var(--font-body)", "Inter", "system-ui", "sans-serif"],
-        display: ["var(--font-display)", "Space Grotesk", "system-ui", "sans-serif"],
+        // Instrument Sans (body), Big Shoulders Display (condensed uppercase display),
+        // Martian Mono (labels, metadata, timecode). Loaded as CSS vars in layout.tsx.
+        sans: ["var(--font-body)", "system-ui", "-apple-system", "sans-serif"],
+        display: ["var(--font-display)", "Arial Narrow", "Impact", "system-ui", "sans-serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "SF Mono", "Menlo", "monospace"],
       },
       borderRadius: {
-        // Spec radii: 7px nav chips, 12px cards, 999px pills (rounded-full is built in).
-        chip: "7px",
-        card: "12px",
+        // Broadcast chrome is nearly square: 4px cards, 2px chips.
+        chip: "2px",
+        card: "4px",
       },
       boxShadow: {
-        // Card hover: deep drop + soft accent-tinted glow.
-        "card-hover":
-          "0 24px 50px -20px rgba(0,0,0,.6), 0 0 40px -18px rgba(201,168,105,.35)",
-        // Button hover: gold glow lift.
-        "btn-glow": "0 8px 24px -8px rgba(201,168,105,.5)",
+        // Flat broadcast chrome — lifts are subtle and colorless.
+        "card-hover": "0 14px 30px -18px rgba(0,0,0,.7)",
+        "btn-glow": "0 8px 20px -10px rgba(37,211,102,.45)",
+      },
+      letterSpacing: {
+        eyebrow: ".16em",
       },
     },
   },

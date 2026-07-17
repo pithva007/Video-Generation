@@ -41,10 +41,8 @@ export function JobStatusStepper({ job }: JobStatusStepperProps) {
   const activeIndex = getStageIndex(job.status);
 
   return (
-    <div className="rounded-lg border border-border bg-surface p-6">
-      <h3 className="text-sm font-semibold uppercase tracking-wider text-text-secondary mb-6 border-b border-border pb-3">
-        Pipeline Timeline
-      </h3>
+    <div className="rounded-card border border-border bg-surface p-6">
+      <h3 className="eyebrow mb-6 border-b border-border pb-3">Pipeline Timeline</h3>
 
       <div className="flow-root">
         <ul className="-mb-8">

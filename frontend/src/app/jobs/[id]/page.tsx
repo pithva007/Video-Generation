@@ -22,7 +22,7 @@ export default function JobDetailPage() {
           <div className="flex items-center gap-3">
             <Link
               href="/studio"
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-text-secondary hover:text-text-primary hover:bg-surface-raised transition-colors"
+              className="flex h-8 w-8 items-center justify-center rounded-chip border border-border bg-surface text-text-secondary hover:text-text-primary hover:bg-surface-raised transition-colors"
               title="Back to Dashboard"
             >
               <ArrowLeft className="h-4 w-4" />
@@ -30,7 +30,7 @@ export default function JobDetailPage() {
             <div className="flex items-center gap-2">
               <Film className="h-5 w-5 text-accent animate-pulse" />
               <div>
-                <h1 className="text-md font-bold text-text-primary">Generation Pipeline</h1>
+                <h1 className="h-display text-2xl text-text-primary">Generation Pipeline</h1>
                 <p className="text-[10px] text-text-muted font-mono tracking-tight">Job ID: {jobId}</p>
               </div>
             </div>
@@ -63,7 +63,7 @@ export default function JobDetailPage() {
         )}
 
         {error && (
-          <div className="rounded-lg border border-error/20 bg-error/5 p-6 text-center text-xs text-error">
+          <div className="rounded-card border border-error/20 bg-error/5 p-6 text-center text-xs text-error">
             Failed to connect to video generation task. Please verify your connection to the FastAPI server.
           </div>
         )}

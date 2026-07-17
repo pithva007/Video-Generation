@@ -89,15 +89,13 @@ export function GenerateForm() {
   };
 
   return (
-    <div className="mx-auto max-w-[680px] bg-surface rounded-lg border border-border p-6 sm:p-8 shadow-xl">
-      <div className="flex items-center gap-3 border-b border-border pb-6 mb-6">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent text-white">
-          <Sparkles className="h-5 w-5" />
-        </div>
-        <div>
-          <h1 className="text-xl font-bold text-text-primary">Create New Video</h1>
-          <p className="text-xs text-text-secondary mt-0.5">Let StudioAI script and compile assets for you</p>
-        </div>
+    <div className="mx-auto max-w-[680px] bg-surface rounded-card border border-border p-6 sm:p-8 ">
+      <div className="border-b border-border pb-6 mb-6">
+        <span className="smpte-bars h-2 w-28 rounded-[2px] mb-4 flex" aria-hidden="true">
+          <i /><i /><i /><i /><i /><i /><i />
+        </span>
+        <h1 className="h-display text-[clamp(30px,5vw,44px)] text-text-primary">Create New Video</h1>
+        <p className="font-mono text-[10px] uppercase tracking-[.1em] text-text-muted mt-2">Let StudioAI script and compile assets for you</p>
       </div>
 
       {error && (
@@ -111,7 +109,7 @@ export function GenerateForm() {
         {/* Title Field */}
         <div>
           <div className="flex justify-between items-center mb-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
+            <label className="font-mono text-[10px] font-normal uppercase tracking-[.13em] text-text-muted">
               Video Title
             </label>
             <span className="text-[10px] text-text-muted">{titleValue.length}/100</span>
@@ -132,7 +130,7 @@ export function GenerateForm() {
         {/* Script Field */}
         <div>
           <div className="flex justify-between items-center mb-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
+            <label className="font-mono text-[10px] font-normal uppercase tracking-[.13em] text-text-muted">
               Video Script
             </label>
             <span className="text-[10px] text-text-muted">{scriptValue.length}/2000</span>
@@ -152,23 +150,23 @@ export function GenerateForm() {
 
         {/* Duration segmented control */}
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-2">
+          <label className="block font-mono text-[10px] font-normal uppercase tracking-[.13em] text-text-muted mb-2">
             Target Duration
           </label>
           <Controller
             name="duration"
             control={control}
             render={({ field }) => (
-              <div className="flex rounded-md border border-border bg-surface-raised p-1 gap-1">
+              <div className="inline-flex w-full rounded-card border border-border bg-surface p-[3px] gap-0.5">
                 {DURATION_OPTIONS.map((opt) => (
                   <button
                     key={opt}
                     type="button"
                     onClick={() => field.onChange(opt)}
-                    className={`flex-1 rounded py-1.5 text-xs font-medium transition-all ${
+                    className={`flex-1 rounded-chip py-2 font-mono text-[10px] uppercase tracking-[.08em] transition-all ${
                       field.value === opt
-                        ? "bg-accent text-white shadow-sm"
-                        : "text-text-secondary hover:text-text-primary hover:bg-surface"
+                        ? "bg-surface-raised text-text-primary"
+                        : "text-text-muted hover:text-text-primary"
                     }`}
                   >
                     {opt}s
@@ -181,7 +179,7 @@ export function GenerateForm() {
 
         {/* Aspect Ratio segmented selector */}
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-2">
+          <label className="block font-mono text-[10px] font-normal uppercase tracking-[.13em] text-text-muted mb-2">
             Aspect Ratio
           </label>
           <Controller
@@ -197,14 +195,14 @@ export function GenerateForm() {
                       key={opt.value}
                       type="button"
                       onClick={() => field.onChange(opt.value)}
-                      className={`flex flex-col items-center gap-2 rounded-lg border p-3 text-center transition-all ${
+                      className={`flex flex-col items-center gap-2 rounded-card border p-3 text-center transition-all ${
                         isSelected
-                          ? "border-accent bg-accent/5 text-accent"
-                          : "border-border bg-surface-raised text-text-secondary hover:text-text-primary hover:bg-surface"
+                          ? "border-accent bg-accent/[.06] text-accent"
+                          : "border-border bg-surface text-text-secondary hover:text-text-primary hover:border-text-muted"
                       }`}
                     >
                       <Icon className="h-5 w-5" />
-                      <span className="text-xs font-medium">{opt.label}</span>
+                      <span className="font-mono text-[9px] uppercase tracking-[.08em]">{opt.label}</span>
                     </button>
                   );
                 })}
@@ -215,7 +213,7 @@ export function GenerateForm() {
 
         {/* Style pills selector */}
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-text-secondary mb-2">
+          <label className="block font-mono text-[10px] font-normal uppercase tracking-[.13em] text-text-muted mb-2">
             Visual Style
           </label>
           <Controller
@@ -230,10 +228,10 @@ export function GenerateForm() {
                       key={opt}
                       type="button"
                       onClick={() => field.onChange(opt)}
-                      className={`rounded-full px-4 py-1.5 text-xs font-semibold border transition-all ${
+                      className={`rounded-full border px-4 py-1.5 font-mono text-[10px] uppercase tracking-[.05em] transition-all ${
                         isSelected
-                          ? "border-accent bg-accent text-white"
-                          : "border-border bg-surface-raised text-text-secondary hover:text-text-primary hover:bg-surface"
+                          ? "border-text-primary bg-text-primary text-bg-alt"
+                          : "border-border bg-surface text-text-secondary hover:text-text-primary"
                       }`}
                     >
                       {opt}
@@ -249,7 +247,7 @@ export function GenerateForm() {
         <button
           type="submit"
           disabled={isSubmitting || isAuthLoading || !activeWorkspace}
-          className="flex w-full items-center justify-center rounded-md bg-accent py-3 text-sm font-semibold text-white transition-colors hover:bg-accent-hover focus:outline-none disabled:opacity-50 mt-8"
+          className="flex w-full items-center justify-center rounded-card bg-accent pt-3 pb-2.5 font-display text-[19px] font-extrabold uppercase tracking-[.02em] text-accent-ink transition-all hover:brightness-110 focus:outline-none disabled:opacity-50 mt-8"
         >
           {isSubmitting || isAuthLoading ? (
             <Loader2 className="h-4 w-4 animate-spin mr-2" />

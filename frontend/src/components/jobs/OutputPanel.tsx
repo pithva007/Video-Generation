@@ -40,7 +40,7 @@ export function OutputPanel({ job }: OutputPanelProps) {
   // 1. Loading / In Progress State
   if (job.status !== "completed" && job.status !== "failed") {
     return (
-      <div className="flex flex-col items-center justify-center rounded-lg border border-border bg-surface p-8 h-96 text-center">
+      <div className="flex flex-col items-center justify-center rounded-card border border-border bg-surface p-8 h-96 text-center">
         <div className="relative w-full h-48 rounded bg-gradient-to-r from-surface-raised via-surface to-surface-raised animate-pulse flex items-center justify-center mb-6 overflow-hidden border border-border/50">
           <div className="absolute inset-0 bg-gradient-to-r from-accent/5 via-transparent to-accent/5 animate-shimmer" />
           <Loader2 className="h-8 w-8 animate-spin text-accent" />
@@ -58,7 +58,7 @@ export function OutputPanel({ job }: OutputPanelProps) {
   // 2. Failed State
   if (job.status === "failed") {
     return (
-      <div className="rounded-lg border border-error/20 bg-error/5 p-6 flex flex-col items-center text-center">
+      <div className="rounded-card border border-error/20 bg-error/5 p-6 flex flex-col items-center text-center">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-error/15 text-error mb-4 border border-error/35">
           <AlertTriangle className="h-6 w-6" />
         </div>
@@ -74,7 +74,7 @@ export function OutputPanel({ job }: OutputPanelProps) {
         <button
           onClick={handleTryAgain}
           disabled={isRetrying}
-          className="mt-6 flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-accent-hover disabled:opacity-50"
+          className="mt-6 flex items-center gap-2 rounded-card bg-accent px-4 pt-2 pb-1.5 font-display text-[15px] font-extrabold uppercase text-accent-ink transition-all hover:brightness-110 disabled:opacity-50"
         >
           {isRetrying ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -89,10 +89,8 @@ export function OutputPanel({ job }: OutputPanelProps) {
 
   // 3. Completed state: HTML5 video player + downloads
   return (
-    <div className="rounded-lg border border-border bg-surface p-6 space-y-6">
-      <h3 className="text-sm font-semibold uppercase tracking-wider text-text-secondary border-b border-border pb-3">
-        Render Result
-      </h3>
+    <div className="rounded-card border border-border bg-surface p-6 space-y-6">
+      <h3 className="eyebrow border-b border-border pb-3">Render Result</h3>
 
       {/* Video Player */}
       <div className="relative rounded overflow-hidden bg-black aspect-video border border-border/50">
@@ -118,7 +116,7 @@ export function OutputPanel({ job }: OutputPanelProps) {
         <a
           href={videoUrl}
           download="final.mp4"
-          className="flex-1 flex items-center justify-center gap-2 rounded-md bg-accent py-2.5 text-xs font-semibold text-white transition-colors hover:bg-accent-hover"
+          className="flex-1 flex items-center justify-center gap-2 rounded-card bg-accent pt-2.5 pb-2 font-display text-[15px] font-extrabold uppercase text-accent-ink transition-all hover:brightness-110"
         >
           <Download className="h-4 w-4" />
           <span>Download Video (MP4)</span>
@@ -127,7 +125,7 @@ export function OutputPanel({ job }: OutputPanelProps) {
         <a
           href={srtUrl}
           download="subtitles.srt"
-          className="flex items-center justify-center gap-2 rounded-md border border-border bg-surface-raised px-4 py-2.5 text-xs font-semibold text-text-secondary transition-colors hover:text-text-primary hover:bg-surface"
+          className="flex items-center justify-center gap-2 rounded-chip border border-border bg-surface-raised px-4 py-2.5 text-xs font-semibold text-text-secondary transition-colors hover:text-text-primary hover:bg-surface"
         >
           <FileText className="h-4 w-4" />
           <span>Subtitles (SRT)</span>
