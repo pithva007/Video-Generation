@@ -4,16 +4,46 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
+<!-- ═══ EDIT ME before going public: replace https://studioai.example
+     with your real domain (canonical, og:url, JSON-LD, sitemaps,
+     robots.txt, llms.txt — one find-and-replace across public/). ═══ -->
+
 <title>StudioAI — AI Video Production Studio | Script to Finished Video</title>
 <meta name="description" content="StudioAI turns a title and a script into a finished short-form video: research, scene planning, licensed footage, AI voiceover, subtitles and a rendered master — automatically.">
+<link rel="canonical" href="https://studioai.example/">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 <meta name="theme-color" content="#17191C">
 <meta name="format-detection" content="telephone=no">
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@400;600;800;900&family=Instrument+Sans:wght@400;500;600&family=Martian+Mono:wght@300;400;600&display=swap" rel="stylesheet">
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="StudioAI">
+<meta property="og:url" content="https://studioai.example/">
+<meta property="og:title" content="StudioAI — Script to Finished Video, Automatically">
+<meta property="og:description" content="Research, scene planning, licensed footage, AI voiceover, subtitles and a rendered 1080p master — from one title and one script.">
+<meta property="og:image" content="https://studioai.example/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+
+<!-- Twitter / X -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="StudioAI — AI Video Production Studio">
+<meta name="twitter:description" content="A title and a script in. A finished, subtitled short-form video out. Automatically.">
+<meta name="twitter:image" content="https://studioai.example/og.jpg">
+
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+<!-- Fonts are self-hosted (see ARCHITECTURE.md: the Google Fonts hop was the
+     single slowest thing on this page). Variable woff2 files, latin subset,
+     one per family; the two above-the-fold faces are preloaded. -->
+<link rel="preload" href="/fonts/big-shoulders-display-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/martian-mono-300.woff2" as="font" type="font/woff2" crossorigin>
 
 <style>
+@font-face{font-family:'Big Shoulders Display';font-style:normal;font-weight:400 900;font-display:swap;src:url(/fonts/big-shoulders-display-400.woff2) format('woff2')}
+@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 600;font-display:swap;src:url(/fonts/instrument-sans-400.woff2) format('woff2')}
+@font-face{font-family:'Martian Mono';font-style:normal;font-weight:300 600;font-display:swap;src:url(/fonts/martian-mono-300.woff2) format('woff2')}
+
 :root{
   /* Ground: viewer grey, the background of every colour suite */
   --ink:#0E0F11; --bg:#17191C; --panel:#202329; --panel-2:#282C33;
@@ -1152,6 +1182,92 @@ const rio = new IntersectionObserver(es=>es.forEach(en=>{
 document.querySelectorAll(".rv").forEach(el=>rio.observe(el));
 
 document.getElementById("yr").textContent = new Date().getFullYear();
+
+/* ═══ VideoObject schema — auto-generated from CONFIG.reels so the
+       samples and the structured data can never drift apart. ═══ */
+(function(){
+  const ORIGIN = "https://studioai.example";
+  const list = {
+    "@context":"https://schema.org",
+    "@type":"ItemList",
+    "name":"StudioAI — sample output",
+    "itemListElement": CONFIG.reels.map((r,i)=>({
+      "@type":"ListItem",
+      "position": i+1,
+      "item":{
+        "@type":"VideoObject",
+        "name": r.t.replace(/[“”]/g,'"'),
+        "description": `${catOf(r.cat).label} sample (${modeOf(r.mode).label.toLowerCase()}) — ${r.meta}.`,
+        "thumbnailUrl": ORIGIN + r.poster,
+        "contentUrl": ORIGIN + r.src,
+        "embedUrl": `${ORIGIN}/#work`,
+        "inLanguage": "en",
+        "isFamilyFriendly": true,
+        "genre": catOf(r.cat).label,
+        "publisher": {"@id": ORIGIN + "/#app"}
+      }
+    }))
+  };
+  const s = document.createElement("script");
+  s.type = "application/ld+json";
+  s.textContent = JSON.stringify(list);
+  document.head.appendChild(s);
+})();
+</script>
+
+<!-- ═══ STRUCTURED DATA — keep every claim identical to the visible copy ═══ -->
+<script type="application/ld+json">
+{
+  "@context":"https://schema.org",
+  "@type":"SoftwareApplication",
+  "@id":"https://studioai.example/#app",
+  "name":"StudioAI",
+  "url":"https://studioai.example/",
+  "image":"https://studioai.example/og.jpg",
+  "applicationCategory":"MultimediaApplication",
+  "operatingSystem":"Web",
+  "description":"An automated short-form video production pipeline: give it a title and a narration script and it researches the topic, plans scenes, sources licensed stock footage, synthesizes the voiceover, times subtitles and renders a 1080p H.264 master with SRT captions.",
+  "featureList":[
+    "Script-to-video pipeline with live stage-by-stage progress",
+    "Licensed stock footage matched per scene (no web scraping)",
+    "Optional AI-generated clips via serverless backends",
+    "Synthesized voiceover with phrase-timed burned-in subtitles",
+    "Background music bed mixed at -18 dB",
+    "9:16, 16:9 and 1:1 masters at 15, 30, 60 or 90 seconds"
+  ],
+  "offers":{"@type":"Offer","price":"0","priceCurrency":"USD","description":"Self-hosted; external provider API keys supply the generation capacity."}
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context":"https://schema.org",
+  "@type":"FAQPage",
+  "@id":"https://studioai.example/#faq",
+  "mainEntity":[
+    {"@type":"Question","name":"What exactly does StudioAI do?","acceptedAnswer":{"@type":"Answer","text":"It turns a title and a narration script into a finished short-form video. The pipeline extracts keywords, researches facts from live web search, plans a scene-by-scene timeline, matches licensed stock footage to each scene, synthesizes the voiceover, times subtitles phrase by phrase, mixes a music bed and renders a 1080p H.264 master with your title burned in. You watch every stage happen live on the job page."}},
+    {"@type":"Question","name":"How long does one video take?","acceptedAnswer":{"@type":"Answer","text":"Around three minutes from pressing Generate to a playable master on a standard 15–30 second brief. Research is roughly half a minute, assembly and voiceover about ninety seconds, and the FFmpeg render lands in the same minute. Free-tier API rate limits can add retries; the pipeline waits them out automatically."}},
+    {"@type":"Question","name":"Where does the footage come from?","acceptedAnswer":{"@type":"Answer","text":"Licensed stock libraries, fetched through their official APIs — every clip arrives with a confirmed licence and is matched to your project's aspect ratio. The pipeline never scrapes the web for video. When a scene can't be covered by the library, AI generation can fill the gap through serverless backends."}},
+    {"@type":"Question","name":"Is the video fully AI-generated?","acceptedAnswer":{"@type":"Answer","text":"By default, no — the footage is real licensed stock, which is why the output doesn't have the uncanny \"generated\" look. The AI does the editorial work: research, scene planning, footage matching, voiceover, subtitle timing and assembly. If you want fully generated visuals, a single environment flag switches every scene to text-to-video generation."}},
+    {"@type":"Question","name":"What formats and ratios do I get?","acceptedAnswer":{"@type":"Answer","text":"1080p H.264 masters in 9:16 vertical (1080×1920) for Reels, Shorts and TikTok, 16:9 for YouTube, or 1:1 for feed — chosen per project. Every job also delivers the SRT subtitle file alongside the burned-in captions, and durations run 15, 30, 60 or 90 seconds."}},
+    {"@type":"Question","name":"Who owns the output?","acceptedAnswer":{"@type":"Answer","text":"You do. The stock footage is licensed for use through the provider's API terms, the voiceover and edit are generated on your account, and the master lands in your workspace's storage. Download it and publish it wherever you like."}},
+    {"@type":"Question","name":"What does it cost to run?","acceptedAnswer":{"@type":"Answer","text":"The platform is self-hosted — FastAPI, Celery, Postgres, Redis and Next.js in Docker. The only external costs are the API keys you plug in, and every provider in the default configuration has a workable free tier. A cost ledger tracks estimated spend per stage of every job so nothing surprises you."}},
+    {"@type":"Question","name":"How do I start?","acceptedAnswer":{"@type":"Answer","text":"Create an account, press New Video, and paste a title and a script. A workspace is provisioned automatically on sign-up, the form is the whole brief, and your first master is about three minutes away."}}
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context":"https://schema.org",
+  "@type":"WebPage",
+  "@id":"https://studioai.example/#webpage",
+  "url":"https://studioai.example/",
+  "name":"StudioAI — AI Video Production Studio | Script to Finished Video",
+  "description":"StudioAI turns a title and a script into a finished short-form video: research, scene planning, licensed footage, AI voiceover, subtitles and a rendered master — automatically.",
+  "inLanguage":"en",
+  "isPartOf":{"@type":"WebSite","@id":"https://studioai.example/#website","url":"https://studioai.example/","name":"StudioAI","publisher":{"@id":"https://studioai.example/#app"}},
+  "about":{"@id":"https://studioai.example/#app"},
+  "primaryImageOfPage":"https://studioai.example/og.jpg"
+}
 </script>
 
 </body>

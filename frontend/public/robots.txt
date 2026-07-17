@@ -1,0 +1,71 @@
+# StudioAI — robots.txt
+# Replace studioai.example with your real domain before going public.
+
+# ── Search engines ──────────────────────────────────────
+User-agent: Googlebot
+Allow: /
+
+User-agent: Googlebot-Video
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+# ── AI / answer-engine crawlers ─────────────────────────
+# These decide whether an LLM can name StudioAI when someone asks
+# for a script-to-video tool. Blocking them is the most common
+# own-goal in AI discoverability.
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: meta-externalagent
+Allow: /
+
+User-agent: Bytespider
+Allow: /
+
+User-agent: Amazonbot
+Allow: /
+
+User-agent: cohere-ai
+Allow: /
+
+# ── Everyone else ───────────────────────────────────────
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /*?utm_
+
+Sitemap: https://studioai.example/sitemap.xml
+Sitemap: https://studioai.example/video-sitemap.xml
