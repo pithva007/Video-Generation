@@ -95,7 +95,7 @@ export function GenerateForm() {
           <i /><i /><i /><i /><i /><i /><i />
         </span>
         <h1 className="h-display text-[clamp(30px,5vw,44px)] text-text-primary">Create New Video</h1>
-        <p className="font-mono text-[10px] uppercase tracking-[.1em] text-text-muted mt-2">Let StudioAI script and compile assets for you</p>
+        <p className="font-mono text-[10px] uppercase tracking-[.1em] text-text-muted mt-2">Let ShoAI script and compile assets for you</p>
       </div>
 
       {error && (

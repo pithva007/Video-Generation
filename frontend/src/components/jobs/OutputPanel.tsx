@@ -49,7 +49,7 @@ export function OutputPanel({ job }: OutputPanelProps) {
           Stage: {job.status.replace("_", " ")}
         </h4>
         <p className="text-xs text-text-secondary mt-1.5 max-w-sm">
-          Please wait while StudioAI processes your request. The video player will load automatically when finished.
+          Please wait while ShoAI processes your request. The video player will load automatically when finished.
         </p>
       </div>
     );

@@ -47,7 +47,7 @@ export function LoginForm() {
         <span className="smpte-bars h-2.5 w-32 rounded-[2px] mb-5" aria-hidden="true">
           <i /><i /><i /><i /><i /><i /><i />
         </span>
-        <h2 className="h-display text-3xl text-text-primary">Sign in to StudioAI</h2>
+        <h2 className="h-display text-3xl text-text-primary">Sign in to ShoAI</h2>
         <p className="font-mono text-[10px] uppercase tracking-[.1em] text-text-muted mt-2.5">Enter your details to manage your projects</p>
       </div>
 

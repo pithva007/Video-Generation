@@ -2,7 +2,12 @@
 
 import React from "react";
 import { LoginForm } from "../../components/auth/LoginForm";
+import { WaitlistForm } from "../../components/auth/WaitlistForm";
 import { PageWrapper } from "../../components/layout/PageWrapper";
+
+// On deployments without a backend (e.g. the Vercel marketing deploy),
+// the auth card becomes a waitlist signup instead.
+const WAITLIST_MODE = process.env.NEXT_PUBLIC_WAITLIST_MODE === "true";
 
 // The seven-bar service menu from the design — here it names the pipeline.
 const PIPELINE_BARS = [
@@ -30,7 +35,7 @@ export default function LoginPage() {
             <span className="block">not months.</span>
           </h1>
           <p className="text-[clamp(15px,2vw,18px)] text-text-secondary max-w-[46ch] mb-9">
-            Give StudioAI a title and a script. It researches, plans scenes,
+            Give ShoAI a title and a script. It researches, plans scenes,
             sources licensed footage, voices the narration and renders a
             finished vertical video — automatically.
           </p>
@@ -55,9 +60,9 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Sign-in card */}
+        {/* Sign-in card — or the waitlist, on marketing-only deploys */}
         <div className="flex justify-center lg:justify-end">
-          <LoginForm />
+          {WAITLIST_MODE ? <WaitlistForm /> : <LoginForm />}
         </div>
       </div>
     </PageWrapper>

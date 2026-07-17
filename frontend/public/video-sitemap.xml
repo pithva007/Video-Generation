@@ -1,281 +1,281 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  StudioAI — video sitemap. One <video:video> block per sample on the
+  ShoAI — video sitemap. One <video:video> block per sample on the
   landing page, generated from CONFIG.reels in landing.html. Replace
-  studioai.example with the real domain and submit separately in
+  shoai.example with the real domain and submit separately in
   Search Console — this, not the regular sitemap, feeds the Video tab.
 -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
 
   <url>
-    <loc>https://studioai.example/</loc>
+    <loc>https://shoai.example/</loc>
 
     <video:video>
-      <video:thumbnail_loc>https://studioai.example/showcase/posters/b04.jpg</video:thumbnail_loc>
-      <video:title>Zephyr Cola — &quot;Chill Drop&quot; | StudioAI sample</video:title>
-      <video:description>Ad Films sample (AI generated) — 10s spot · can macro. Produced by the StudioAI script-to-video pipeline.</video:description>
-      <video:content_loc>https://studioai.example/showcase/brands/04.mp4</video:content_loc>
+      <video:thumbnail_loc>https://shoai.example/showcase/posters/b04.jpg</video:thumbnail_loc>
+      <video:title>Zephyr Cola — &quot;Chill Drop&quot; | ShoAI sample</video:title>
+      <video:description>Ad Films sample (AI generated) — 10s spot · can macro. Produced by the ShoAI script-to-video pipeline.</video:description>
+      <video:content_loc>https://shoai.example/showcase/brands/04.mp4</video:content_loc>
       <video:duration>10</video:duration>
       <video:family_friendly>yes</video:family_friendly>
       <video:live>no</video:live>
       <video:requires_subscription>no</video:requires_subscription>
-      <video:uploader info="https://studioai.example/">StudioAI</video:uploader>
+      <video:uploader info="https://shoai.example/">ShoAI</video:uploader>
       <video:platform relationship="allow">web mobile tv</video:platform>
       <video:tag>ad films</video:tag>
       <video:tag>short-form video</video:tag>
       <video:tag>ai video production</video:tag>
     </video:video>
     <video:video>
-      <video:thumbnail_loc>https://studioai.example/showcase/posters/b03.jpg</video:thumbnail_loc>
-      <video:title>Chrono 4 — movement macro | StudioAI sample</video:title>
-      <video:description>Ad Films sample (AI generated) — 10s spot · watch mechanism. Produced by the StudioAI script-to-video pipeline.</video:description>
-      <video:content_loc>https://studioai.example/showcase/brands/03.mp4</video:content_loc>
+      <video:thumbnail_loc>https://shoai.example/showcase/posters/b03.jpg</video:thumbnail_loc>
+      <video:title>Chrono 4 — movement macro | ShoAI sample</video:title>
+      <video:description>Ad Films sample (AI generated) — 10s spot · watch mechanism. Produced by the ShoAI script-to-video pipeline.</video:description>
+      <video:content_loc>https://shoai.example/showcase/brands/03.mp4</video:content_loc>
       <video:duration>10</video:duration>
       <video:family_friendly>yes</video:family_friendly>
       <video:live>no</video:live>
       <video:requires_subscription>no</video:requires_subscription>
-      <video:uploader info="https://studioai.example/">StudioAI</video:uploader>
+      <video:uploader info="https://shoai.example/">ShoAI</video:uploader>
       <video:platform relationship="allow">web mobile tv</video:platform>
       <video:tag>ad films</video:tag>
       <video:tag>short-form video</video:tag>
       <video:tag>ai video production</video:tag>
     </video:video>
     <video:video>
-      <video:thumbnail_loc>https://studioai.example/showcase/posters/b02.jpg</video:thumbnail_loc>
-      <video:title>Runner SS26 — hero shot | StudioAI sample</video:title>
-      <video:description>Product sample (AI generated) — 10s · studio sneaker. Produced by the StudioAI script-to-video pipeline.</video:description>
-      <video:content_loc>https://studioai.example/showcase/brands/02.mp4</video:content_loc>
+      <video:thumbnail_loc>https://shoai.example/showcase/posters/b02.jpg</video:thumbnail_loc>
+      <video:title>Runner SS26 — hero shot | ShoAI sample</video:title>
+      <video:description>Product sample (AI generated) — 10s · studio sneaker. Produced by the ShoAI script-to-video pipeline.</video:description>
+      <video:content_loc>https://shoai.example/showcase/brands/02.mp4</video:content_loc>
       <video:duration>10</video:duration>
       <video:family_friendly>yes</video:family_friendly>
       <video:live>no</video:live>
       <video:requires_subscription>no</video:requires_subscription>
-      <video:uploader info="https://studioai.example/">StudioAI</video:uploader>
+      <video:uploader info="https://shoai.example/">ShoAI</video:uploader>
       <video:platform relationship="allow">web mobile tv</video:platform>
       <video:tag>product</video:tag>
       <video:tag>short-form video</video:tag>
       <video:tag>ai video production</video:tag>
     </video:video>
     <video:video>
-      <video:thumbnail_loc>https://studioai.example/showcase/posters/b06.jpg</video:thumbnail_loc>
-      <video:title>Nova phone — launch teaser | StudioAI sample</video:title>
-      <video:description>Product sample (AI generated) — 10s · pedestal spin. Produced by the StudioAI script-to-video pipeline.</video:description>
-      <video:content_loc>https://studioai.example/showcase/brands/06.mp4</video:content_loc>
+      <video:thumbnail_loc>https://shoai.example/showcase/posters/b06.jpg</video:thumbnail_loc>
+      <video:title>Nova phone — launch teaser | ShoAI sample</video:title>
+      <video:description>Product sample (AI generated) — 10s · pedestal spin. Produced by the ShoAI script-to-video pipeline.</video:description>
+      <video:content_loc>https://shoai.example/showcase/brands/06.mp4</video:content_loc>
       <video:duration>10</video:duration>
       <video:family_friendly>yes</video:family_friendly>
       <video:live>no</video:live>
       <video:requires_subscription>no</video:requires_subscription>
-      <video:uploader info="https://studioai.example/">StudioAI</video:uploader>
+      <video:uploader info="https://shoai.example/">ShoAI</video:uploader>
       <video:platform relationship="allow">web mobile tv</video:platform>
       <video:tag>product</video:tag>
       <video:tag>short-form video</video:tag>
       <video:tag>ai video production</video:tag>
     </video:video>
     <video:video>
-      <video:thumbnail_loc>https://studioai.example/showcase/posters/b01.jpg</video:thumbnail_loc>
-      <video:title>Amber pour — macro plate | StudioAI sample</video:title>
-      <video:description>Ad Films sample (AI generated) — 10s · beverage macro. Produced by the StudioAI script-to-video pipeline.</video:description>
-      <video:content_loc>https://studioai.example/showcase/brands/01.mp4</video:content_loc>
+      <video:thumbnail_loc>https://shoai.example/showcase/posters/b01.jpg</video:thumbnail_loc>
+      <video:title>Amber pour — macro plate | ShoAI sample</video:title>
+      <video:description>Ad Films sample (AI generated) — 10s · beverage macro. Produced by the ShoAI script-to-video pipeline.</video:description>
+      <video:content_loc>https://shoai.example/showcase/brands/01.mp4</video:content_loc>
       <video:duration>10</video:duration>
       <video:family_friendly>yes</video:family_friendly>
       <video:live>no</video:live>
       <video:requires_subscription>no</video:requires_subscription>
-      <video:uploader info="https://studioai.example/">StudioAI</video:uploader>
+      <video:uploader info="https://shoai.example/">ShoAI</video:uploader>
       <video:platform relationship="allow">web mobile tv</video:platform>
       <video:tag>ad films</video:tag>
       <video:tag>short-form video</video:tag>
       <video:tag>ai video production</video:tag>
     </video:video>
     <video:video>
-      <video:thumbnail_loc>https://studioai.example/showcase/posters/b05.jpg</video:thumbnail_loc>
-      <video:title>Splash plate — liquid macro | StudioAI sample</video:title>
-      <video:description>Product sample (AI generated) — 10s · ice &amp; splash. Produced by the StudioAI script-to-video pipeline.</video:description>
-      <video:content_loc>https://studioai.example/showcase/brands/05.mp4</video:content_loc>
+      <video:thumbnail_loc>https://shoai.example/showcase/posters/b05.jpg</video:thumbnail_loc>
+      <video:title>Splash plate — liquid macro | ShoAI sample</video:title>
+      <video:description>Product sample (AI generated) — 10s · ice &amp; splash. Produced by the ShoAI script-to-video pipeline.</video:description>
+      <video:content_loc>https://shoai.example/showcase/brands/05.mp4</video:content_loc>
       <video:duration>10</video:duration>
       <video:family_friendly>yes</video:family_friendly>
       <video:live>no</video:live>
       <video:requires_subscription>no</video:requires_subscription>
-      <video:uploader info="https://studioai.example/">StudioAI</video:uploader>
+      <video:uploader info="https://shoai.example/">ShoAI</video:uploader>
       <video:platform relationship="allow">web mobile tv</video:platform>
       <video:tag>product</video:tag>
       <video:tag>short-form video</video:tag>
       <video:tag>ai video production</video:tag>
     </video:video>
     <video:video>
-      <video:thumbnail_loc>https://studioai.example/showcase/posters/w01.jpg</video:thumbnail_loc>
-      <video:title>Kitchen review — creator cut | StudioAI sample</video:title>
-      <video:description>UGC Style sample (licensed stock) — 10s · testimonial style. Produced by the StudioAI script-to-video pipeline.</video:description>
-      <video:content_loc>https://studioai.example/showcase/work/01.mp4</video:content_loc>
+      <video:thumbnail_loc>https://shoai.example/showcase/posters/w01.jpg</video:thumbnail_loc>
+      <video:title>Kitchen review — creator cut | ShoAI sample</video:title>
+      <video:description>UGC Style sample (licensed stock) — 10s · testimonial style. Produced by the ShoAI script-to-video pipeline.</video:description>
+      <video:content_loc>https://shoai.example/showcase/work/01.mp4</video:content_loc>
       <video:duration>10</video:duration>
       <video:family_friendly>yes</video:family_friendly>
       <video:live>no</video:live>
       <video:requires_subscription>no</video:requires_subscription>
-      <video:uploader info="https://studioai.example/">StudioAI</video:uploader>
+      <video:uploader info="https://shoai.example/">ShoAI</video:uploader>
       <video:platform relationship="allow">web mobile tv</video:platform>
       <video:tag>ugc style</video:tag>
       <video:tag>short-form video</video:tag>
       <video:tag>ai video production</video:tag>
     </video:video>
     <video:video>
-      <video:thumbnail_loc>https://studioai.example/showcase/posters/w02.jpg</video:thumbnail_loc>
-      <video:title>Snack haul — hook test | StudioAI sample</video:title>
-      <video:description>UGC Style sample (licensed stock) — 10s · variant 4 of 20. Produced by the StudioAI script-to-video pipeline.</video:description>
-      <video:content_loc>https://studioai.example/showcase/work/02.mp4</video:content_loc>
+      <video:thumbnail_loc>https://shoai.example/showcase/posters/w02.jpg</video:thumbnail_loc>
+      <video:title>Snack haul — hook test | ShoAI sample</video:title>
+      <video:description>UGC Style sample (licensed stock) — 10s · variant 4 of 20. Produced by the ShoAI script-to-video pipeline.</video:description>
+      <video:content_loc>https://shoai.example/showcase/work/02.mp4</video:content_loc>
       <video:duration>10</video:duration>
       <video:family_friendly>yes</video:family_friendly>
       <video:live>no</video:live>
       <video:requires_subscription>no</video:requires_subscription>
-      <video:uploader info="https://studioai.example/">StudioAI</video:uploader>
+      <video:uploader info="https://shoai.example/">ShoAI</video:uploader>
       <video:platform relationship="allow">web mobile tv</video:platform>
       <video:tag>ugc style</video:tag>
       <video:tag>short-form video</video:tag>
       <video:tag>ai video production</video:tag>
     </video:video>
     <video:video>
-      <video:thumbnail_loc>https://studioai.example/showcase/posters/w03.jpg</video:thumbnail_loc>
-      <video:title>Morning discipline — habits | StudioAI sample</video:title>
-      <video:description>Motivation sample (licensed stock) — 10s · fitness reel. Produced by the StudioAI script-to-video pipeline.</video:description>
-      <video:content_loc>https://studioai.example/showcase/work/03.mp4</video:content_loc>
+      <video:thumbnail_loc>https://shoai.example/showcase/posters/w03.jpg</video:thumbnail_loc>
+      <video:title>Morning discipline — habits | ShoAI sample</video:title>
+      <video:description>Motivation sample (licensed stock) — 10s · fitness reel. Produced by the ShoAI script-to-video pipeline.</video:description>
+      <video:content_loc>https://shoai.example/showcase/work/03.mp4</video:content_loc>
       <video:duration>10</video:duration>
       <video:family_friendly>yes</video:family_friendly>
       <video:live>no</video:live>
       <video:requires_subscription>no</video:requires_subscription>
-      <video:uploader info="https://studioai.example/">StudioAI</video:uploader>
+      <video:uploader info="https://shoai.example/">ShoAI</video:uploader>
       <video:platform relationship="allow">web mobile tv</video:platform>
       <video:tag>motivation</video:tag>
       <video:tag>short-form video</video:tag>
       <video:tag>ai video production</video:tag>
     </video:video>
     <video:video>
-      <video:thumbnail_loc>https://studioai.example/showcase/posters/w04.jpg</video:thumbnail_loc>
-      <video:title>Couch sip — soft sell | StudioAI sample</video:title>
-      <video:description>UGC Style sample (licensed stock) — 10s · lifestyle UGC. Produced by the StudioAI script-to-video pipeline.</video:description>
-      <video:content_loc>https://studioai.example/showcase/work/04.mp4</video:content_loc>
+      <video:thumbnail_loc>https://shoai.example/showcase/posters/w04.jpg</video:thumbnail_loc>
+      <video:title>Couch sip — soft sell | ShoAI sample</video:title>
+      <video:description>UGC Style sample (licensed stock) — 10s · lifestyle UGC. Produced by the ShoAI script-to-video pipeline.</video:description>
+      <video:content_loc>https://shoai.example/showcase/work/04.mp4</video:content_loc>
       <video:duration>10</video:duration>
       <video:family_friendly>yes</video:family_friendly>
       <video:live>no</video:live>
       <video:requires_subscription>no</video:requires_subscription>
-      <video:uploader info="https://studioai.example/">StudioAI</video:uploader>
+      <video:uploader info="https://shoai.example/">ShoAI</video:uploader>
       <video:platform relationship="allow">web mobile tv</video:platform>
       <video:tag>ugc style</video:tag>
       <video:tag>short-form video</video:tag>
       <video:tag>ai video production</video:tag>
     </video:video>
     <video:video>
-      <video:thumbnail_loc>https://studioai.example/showcase/posters/w05.jpg</video:thumbnail_loc>
-      <video:title>Player two — gaming UGC | StudioAI sample</video:title>
-      <video:description>UGC Style sample (licensed stock) — 10s · creator + dog. Produced by the StudioAI script-to-video pipeline.</video:description>
-      <video:content_loc>https://studioai.example/showcase/work/05.mp4</video:content_loc>
+      <video:thumbnail_loc>https://shoai.example/showcase/posters/w05.jpg</video:thumbnail_loc>
+      <video:title>Player two — gaming UGC | ShoAI sample</video:title>
+      <video:description>UGC Style sample (licensed stock) — 10s · creator + dog. Produced by the ShoAI script-to-video pipeline.</video:description>
+      <video:content_loc>https://shoai.example/showcase/work/05.mp4</video:content_loc>
       <video:duration>10</video:duration>
       <video:family_friendly>yes</video:family_friendly>
       <video:live>no</video:live>
       <video:requires_subscription>no</video:requires_subscription>
-      <video:uploader info="https://studioai.example/">StudioAI</video:uploader>
+      <video:uploader info="https://shoai.example/">ShoAI</video:uploader>
       <video:platform relationship="allow">web mobile tv</video:platform>
       <video:tag>ugc style</video:tag>
       <video:tag>short-form video</video:tag>
       <video:tag>ai video production</video:tag>
     </video:video>
     <video:video>
-      <video:thumbnail_loc>https://studioai.example/showcase/posters/w06.jpg</video:thumbnail_loc>
-      <video:title>Earbuds — unboxing beat | StudioAI sample</video:title>
-      <video:description>Product sample (hybrid) — 10s · desk unboxing. Produced by the StudioAI script-to-video pipeline.</video:description>
-      <video:content_loc>https://studioai.example/showcase/work/06.mp4</video:content_loc>
+      <video:thumbnail_loc>https://shoai.example/showcase/posters/w06.jpg</video:thumbnail_loc>
+      <video:title>Earbuds — unboxing beat | ShoAI sample</video:title>
+      <video:description>Product sample (hybrid) — 10s · desk unboxing. Produced by the ShoAI script-to-video pipeline.</video:description>
+      <video:content_loc>https://shoai.example/showcase/work/06.mp4</video:content_loc>
       <video:duration>10</video:duration>
       <video:family_friendly>yes</video:family_friendly>
       <video:live>no</video:live>
       <video:requires_subscription>no</video:requires_subscription>
-      <video:uploader info="https://studioai.example/">StudioAI</video:uploader>
+      <video:uploader info="https://shoai.example/">ShoAI</video:uploader>
       <video:platform relationship="allow">web mobile tv</video:platform>
       <video:tag>product</video:tag>
       <video:tag>short-form video</video:tag>
       <video:tag>ai video production</video:tag>
     </video:video>
     <video:video>
-      <video:thumbnail_loc>https://studioai.example/showcase/posters/w07.jpg</video:thumbnail_loc>
-      <video:title>Edit fundamentals — Module 1 | StudioAI sample</video:title>
-      <video:description>Courses sample (hybrid) — 10s · timeline walkthrough. Produced by the StudioAI script-to-video pipeline.</video:description>
-      <video:content_loc>https://studioai.example/showcase/work/07.mp4</video:content_loc>
+      <video:thumbnail_loc>https://shoai.example/showcase/posters/w07.jpg</video:thumbnail_loc>
+      <video:title>Edit fundamentals — Module 1 | ShoAI sample</video:title>
+      <video:description>Courses sample (hybrid) — 10s · timeline walkthrough. Produced by the ShoAI script-to-video pipeline.</video:description>
+      <video:content_loc>https://shoai.example/showcase/work/07.mp4</video:content_loc>
       <video:duration>10</video:duration>
       <video:family_friendly>yes</video:family_friendly>
       <video:live>no</video:live>
       <video:requires_subscription>no</video:requires_subscription>
-      <video:uploader info="https://studioai.example/">StudioAI</video:uploader>
+      <video:uploader info="https://shoai.example/">ShoAI</video:uploader>
       <video:platform relationship="allow">web mobile tv</video:platform>
       <video:tag>courses</video:tag>
       <video:tag>short-form video</video:tag>
       <video:tag>ai video production</video:tag>
     </video:video>
     <video:video>
-      <video:thumbnail_loc>https://studioai.example/showcase/posters/w08.jpg</video:thumbnail_loc>
-      <video:title>Skin check — beauty UGC | StudioAI sample</video:title>
-      <video:description>UGC Style sample (licensed stock) — 10s · selfie review. Produced by the StudioAI script-to-video pipeline.</video:description>
-      <video:content_loc>https://studioai.example/showcase/work/08.mp4</video:content_loc>
+      <video:thumbnail_loc>https://shoai.example/showcase/posters/w08.jpg</video:thumbnail_loc>
+      <video:title>Skin check — beauty UGC | ShoAI sample</video:title>
+      <video:description>UGC Style sample (licensed stock) — 10s · selfie review. Produced by the ShoAI script-to-video pipeline.</video:description>
+      <video:content_loc>https://shoai.example/showcase/work/08.mp4</video:content_loc>
       <video:duration>10</video:duration>
       <video:family_friendly>yes</video:family_friendly>
       <video:live>no</video:live>
       <video:requires_subscription>no</video:requires_subscription>
-      <video:uploader info="https://studioai.example/">StudioAI</video:uploader>
+      <video:uploader info="https://shoai.example/">ShoAI</video:uploader>
       <video:platform relationship="allow">web mobile tv</video:platform>
       <video:tag>ugc style</video:tag>
       <video:tag>short-form video</video:tag>
       <video:tag>ai video production</video:tag>
     </video:video>
     <video:video>
-      <video:thumbnail_loc>https://studioai.example/showcase/posters/w09.jpg</video:thumbnail_loc>
-      <video:title>Get ready with us | StudioAI sample</video:title>
-      <video:description>UGC Style sample (licensed stock) — 10s · vanity two-shot. Produced by the StudioAI script-to-video pipeline.</video:description>
-      <video:content_loc>https://studioai.example/showcase/work/09.mp4</video:content_loc>
+      <video:thumbnail_loc>https://shoai.example/showcase/posters/w09.jpg</video:thumbnail_loc>
+      <video:title>Get ready with us | ShoAI sample</video:title>
+      <video:description>UGC Style sample (licensed stock) — 10s · vanity two-shot. Produced by the ShoAI script-to-video pipeline.</video:description>
+      <video:content_loc>https://shoai.example/showcase/work/09.mp4</video:content_loc>
       <video:duration>10</video:duration>
       <video:family_friendly>yes</video:family_friendly>
       <video:live>no</video:live>
       <video:requires_subscription>no</video:requires_subscription>
-      <video:uploader info="https://studioai.example/">StudioAI</video:uploader>
+      <video:uploader info="https://shoai.example/">ShoAI</video:uploader>
       <video:platform relationship="allow">web mobile tv</video:platform>
       <video:tag>ugc style</video:tag>
       <video:tag>short-form video</video:tag>
       <video:tag>ai video production</video:tag>
     </video:video>
     <video:video>
-      <video:thumbnail_loc>https://studioai.example/showcase/posters/w10.jpg</video:thumbnail_loc>
-      <video:title>Fit check — fashion UGC | StudioAI sample</video:title>
-      <video:description>UGC Style sample (licensed stock) — 10s · bright room. Produced by the StudioAI script-to-video pipeline.</video:description>
-      <video:content_loc>https://studioai.example/showcase/work/10.mp4</video:content_loc>
+      <video:thumbnail_loc>https://shoai.example/showcase/posters/w10.jpg</video:thumbnail_loc>
+      <video:title>Fit check — fashion UGC | ShoAI sample</video:title>
+      <video:description>UGC Style sample (licensed stock) — 10s · bright room. Produced by the ShoAI script-to-video pipeline.</video:description>
+      <video:content_loc>https://shoai.example/showcase/work/10.mp4</video:content_loc>
       <video:duration>10</video:duration>
       <video:family_friendly>yes</video:family_friendly>
       <video:live>no</video:live>
       <video:requires_subscription>no</video:requires_subscription>
-      <video:uploader info="https://studioai.example/">StudioAI</video:uploader>
+      <video:uploader info="https://shoai.example/">ShoAI</video:uploader>
       <video:platform relationship="allow">web mobile tv</video:platform>
       <video:tag>ugc style</video:tag>
       <video:tag>short-form video</video:tag>
       <video:tag>ai video production</video:tag>
     </video:video>
     <video:video>
-      <video:thumbnail_loc>https://studioai.example/showcase/posters/hero.jpg</video:thumbnail_loc>
-      <video:title>&quot;Ten Missed Calls&quot; — Ep 1 | StudioAI sample</video:title>
-      <video:description>Micro Drama sample (AI generated) — 10s · opening frame. Produced by the StudioAI script-to-video pipeline.</video:description>
-      <video:content_loc>https://studioai.example/showcase/hero.mp4</video:content_loc>
+      <video:thumbnail_loc>https://shoai.example/showcase/posters/hero.jpg</video:thumbnail_loc>
+      <video:title>&quot;Ten Missed Calls&quot; — Ep 1 | ShoAI sample</video:title>
+      <video:description>Micro Drama sample (AI generated) — 10s · opening frame. Produced by the ShoAI script-to-video pipeline.</video:description>
+      <video:content_loc>https://shoai.example/showcase/hero.mp4</video:content_loc>
       <video:duration>10</video:duration>
       <video:family_friendly>yes</video:family_friendly>
       <video:live>no</video:live>
       <video:requires_subscription>no</video:requires_subscription>
-      <video:uploader info="https://studioai.example/">StudioAI</video:uploader>
+      <video:uploader info="https://shoai.example/">ShoAI</video:uploader>
       <video:platform relationship="allow">web mobile tv</video:platform>
       <video:tag>micro drama</video:tag>
       <video:tag>short-form video</video:tag>
       <video:tag>ai video production</video:tag>
     </video:video>
     <video:video>
-      <video:thumbnail_loc>https://studioai.example/showcase/posters/film.jpg</video:thumbnail_loc>
-      <video:title>Inside the studio | StudioAI sample</video:title>
-      <video:description>Explainers sample (hybrid) — 10s · how it&#x27;s made. Produced by the StudioAI script-to-video pipeline.</video:description>
-      <video:content_loc>https://studioai.example/showcase/film.mp4</video:content_loc>
+      <video:thumbnail_loc>https://shoai.example/showcase/posters/film.jpg</video:thumbnail_loc>
+      <video:title>Inside the studio | ShoAI sample</video:title>
+      <video:description>Explainers sample (hybrid) — 10s · how it&#x27;s made. Produced by the ShoAI script-to-video pipeline.</video:description>
+      <video:content_loc>https://shoai.example/showcase/film.mp4</video:content_loc>
       <video:duration>10</video:duration>
       <video:family_friendly>yes</video:family_friendly>
       <video:live>no</video:live>
       <video:requires_subscription>no</video:requires_subscription>
-      <video:uploader info="https://studioai.example/">StudioAI</video:uploader>
+      <video:uploader info="https://shoai.example/">ShoAI</video:uploader>
       <video:platform relationship="allow">web mobile tv</video:platform>
       <video:tag>explainers</video:tag>
       <video:tag>short-form video</video:tag>

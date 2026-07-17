@@ -1,11 +1,11 @@
-# StudioAI
+# ShoAI
 
-> StudioAI is a self-hosted, automated short-form video production pipeline. Give it a
+> ShoAI is a self-hosted, automated short-form video production pipeline. Give it a
 > title and a narration script and it researches the topic, plans scenes, sources
 > licensed stock footage, synthesizes the voiceover, times subtitles and renders a
 > finished 1080p video — in about three minutes, with live stage-by-stage progress.
 
-StudioAI is a script-to-video platform with three build modes and seven content formats.
+ShoAI is a script-to-video platform with three build modes and seven content formats.
 
 The seven FORMATS (what gets made): ad films, UGC-style ads, explainers, product videos,
 course and micro-learning videos, micro dramas, and motivational reels.
@@ -42,8 +42,8 @@ The three MODES (how scenes get their visuals):
 
 ## Pages
 
-- [Landing and samples](https://studioai.example/): formats, modes and the sample bin.
-- [The studio](https://studioai.example/studio): dashboard for projects and jobs.
-- [Create a video](https://studioai.example/generate): title + script in, master out.
-- [Sign up](https://studioai.example/register): a workspace is provisioned automatically.
-- [FAQ](https://studioai.example/#faq): pipeline, formats, ownership, running costs.
+- [Landing and samples](https://shoai.example/): formats, modes and the sample bin.
+- [The studio](https://shoai.example/studio): dashboard for projects and jobs.
+- [Create a video](https://shoai.example/generate): title + script in, master out.
+- [Sign up](https://shoai.example/register): a workspace is provisioned automatically.
+- [FAQ](https://shoai.example/#faq): pipeline, formats, ownership, running costs.

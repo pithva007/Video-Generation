@@ -31,7 +31,7 @@ export function Header() {
               <i /><i /><i /><i /><i /><i /><i />
             </span>
             <span className="font-display text-[21px] font-black uppercase tracking-[.01em] whitespace-nowrap leading-none pt-0.5">
-              Studio<span className="text-accent">AI</span>
+              Sho<span className="text-accent">AI</span>
             </span>
           </Link>
 

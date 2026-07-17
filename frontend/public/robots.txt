@@ -1,5 +1,5 @@
-# StudioAI — robots.txt
-# Replace studioai.example with your real domain before going public.
+# ShoAI — robots.txt
+# Replace shoai.example with your real domain before going public.
 
 # ── Search engines ──────────────────────────────────────
 User-agent: Googlebot
@@ -12,7 +12,7 @@ User-agent: Bingbot
 Allow: /
 
 # ── AI / answer-engine crawlers ─────────────────────────
-# These decide whether an LLM can name StudioAI when someone asks
+# These decide whether an LLM can name ShoAI when someone asks
 # for a script-to-video tool. Blocking them is the most common
 # own-goal in AI discoverability.
 
@@ -67,5 +67,5 @@ Allow: /
 Disallow: /api/
 Disallow: /*?utm_
 
-Sitemap: https://studioai.example/sitemap.xml
-Sitemap: https://studioai.example/video-sitemap.xml
+Sitemap: https://shoai.example/sitemap.xml
+Sitemap: https://shoai.example/video-sitemap.xml
