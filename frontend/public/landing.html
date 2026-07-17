@@ -180,34 +180,36 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 .chip:hover{color:var(--fg)}
 .chip.on{background:var(--fg);color:var(--ink);border-color:var(--fg)}
 
-/* ── the bin: contact sheet (CSS columns = true masonry) ─ */
-.bin{columns:2;column-gap:10px}
-@media(min-width:720px){.bin{columns:3;column-gap:14px}}
-@media(min-width:1080px){.bin{columns:4;column-gap:14px}}
+/* ── the bin: uniform broadcast monitor wall ──────────── */
+.bin{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:720px){.bin{grid-template-columns:repeat(3,1fr);gap:14px}}
+@media(min-width:1080px){.bin{grid-template-columns:repeat(4,1fr);gap:14px}}
 .tile{
-  break-inside:avoid;margin-bottom:10px;display:block;width:100%;
-  content-visibility:auto; contain-intrinsic-size:auto 320px;
+  display:block;width:100%;
+  content-visibility:auto; contain-intrinsic-size:auto 260px;
   background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
-  overflow:hidden;text-align:left;position:relative;
+  overflow:hidden;text-align:left;position:relative;cursor:pointer;
   transition:border-color .15s ease,transform .15s ease;
 }
-@media(min-width:720px){.tile{margin-bottom:14px}}
 .tile:hover{border-color:var(--panel-2);transform:translateY(-2px)}
-.tile:hover .tile-play{opacity:1;transform:scale(1)}
 .tile-frame{position:relative;background:var(--ink);aspect-ratio:var(--ar);overflow:hidden}
 .tile-frame video,.tile-frame img{width:100%;height:100%;object-fit:cover}
-.tile-play{
+/* per-tile mute toggle — every monitor plays; this is its audio fader */
+.tile-mute{
   position:absolute;inset:auto 8px 8px auto;width:30px;height:30px;border-radius:99px;
   background:rgba(14,15,17,.72);backdrop-filter:blur(6px);
-  display:grid;place-items:center;opacity:0;transform:scale(.85);
-  transition:opacity .15s ease,transform .15s ease;
+  display:grid;place-items:center;opacity:.85;
+  transition:opacity .15s ease,background .15s ease;
+  z-index:2;
 }
-.tile-play::after{content:"";border-left:8px solid var(--fg);border-block:5px solid transparent;margin-left:2px}
-.tile-ar{
-  position:absolute;top:7px;left:7px;
-  font-family:var(--mono);font-size:8px;letter-spacing:.06em;
-  background:rgba(14,15,17,.7);color:var(--fg);padding:2px 5px;border-radius:2px;
-}
+.tile-mute:hover{opacity:1}
+.tile-mute svg{width:15px;height:15px;fill:var(--fg)}
+.tile-mute .on{display:none}
+.tile.audible{border-color:var(--wa)}
+.tile.audible .tile-mute{background:var(--wa);opacity:1}
+.tile.audible .tile-mute svg{fill:var(--wa-ink)}
+.tile.audible .tile-mute .on{display:block}
+.tile.audible .tile-mute .off{display:none}
 /* metadata strip — colour-coded back to its bar */
 .tile-meta{padding:9px 10px 10px;border-top:2px solid var(--c)}
 .tile-t{font-size:13px;font-weight:600;line-height:1.3;margin-bottom:4px}
@@ -366,18 +368,56 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 .ftr a:hover{color:var(--fg)}
 .ftr-base{margin-top:32px;padding-top:18px;border-top:1px solid var(--line);font-family:var(--mono);font-size:10px;color:var(--dim);letter-spacing:.05em;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
 
-/* ── mobile sticky studio bar ─────────────────────────── */
-.dock{
+/* ── broadcast timeline: fixed scrub bar, scroll = playhead ── */
+body{padding-bottom:64px}
+.tl{
   position:fixed;left:0;right:0;bottom:0;z-index:70;
-  padding:10px var(--pad) calc(10px + env(safe-area-inset-bottom));
-  background:linear-gradient(to top,rgba(23,25,28,.98) 55%,rgba(23,25,28,0));
-  transform:translateY(120%);transition:transform .25s ease;
-  pointer-events:none;
+  display:flex;align-items:flex-end;gap:14px;
+  padding:10px var(--pad) calc(12px + env(safe-area-inset-bottom));
+  background:linear-gradient(to top,rgba(14,15,17,.97) 60%,rgba(14,15,17,0));
 }
-.dock.show{transform:translateY(0);pointer-events:auto}
-.dock .cta{width:100%;justify-content:center}
-@media(min-width:900px){.dock{display:none}}
-body{padding-bottom:0}
+.tl-tc{
+  font-family:var(--mono);font-size:clamp(10px,1.6vw,13px);letter-spacing:.06em;
+  color:var(--fg);white-space:nowrap;line-height:1;padding-bottom:2px;
+  display:flex;align-items:center;gap:7px;
+}
+.tl-tc.total{color:var(--dim)}
+.tl-rec{width:7px;height:7px;border-radius:99px;background:var(--b-red);flex:none}
+@media(prefers-reduced-motion:no-preference){.tl-rec{animation:blink 1.4s steps(1,end) infinite}}
+.tl-mid{flex:1;min-width:0;position:relative}
+.tl-labels{position:relative;height:16px;margin-bottom:7px}
+.tl-lbl{
+  position:absolute;top:0;transform:translateX(-50%);
+  font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--dim);white-space:nowrap;cursor:pointer;
+  display:flex;align-items:center;gap:5px;transition:color .15s ease;
+}
+.tl-lbl:hover{color:var(--fg)}
+.tl-lbl::before{content:"";width:5px;height:5px;border-radius:99px;background:var(--b-red);opacity:0;transition:opacity .15s ease}
+.tl-lbl.on{color:var(--fg)}
+.tl-lbl.on::before{opacity:1}
+@media(max-width:840px){.tl-lbl{display:none}.tl-lbl.on{display:flex}}
+.tl-track{
+  position:relative;height:14px;cursor:pointer;
+  display:flex;align-items:center;
+}
+.tl-track::before{
+  content:"";position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);
+  height:4px;border-radius:2px;background:var(--panel-2);
+}
+.tl-fill{
+  position:absolute;left:0;top:50%;transform:translateY(-50%);
+  height:4px;border-radius:2px;background:var(--muted);width:0;
+}
+.tl-seg{
+  position:absolute;top:50%;transform:translateY(-50%);
+  width:1px;height:9px;background:var(--line);
+}
+.tl-head{
+  position:absolute;top:50%;transform:translate(-50%,-50%);
+  width:3px;height:16px;border-radius:2px;background:var(--b-red);
+  box-shadow:0 0 10px rgba(212,42,30,.8);left:0;
+}
 
 /* ── lightbox ─────────────────────────────────────────── */
 .lb{
@@ -454,7 +494,7 @@ body{padding-bottom:0}
 </section>
 
 <!-- ═══ SIGNATURE: seven bars = seven formats ═══ -->
-<section class="wrap" aria-labelledby="svc-h" style="padding-bottom:clamp(48px,8vw,84px)">
+<section class="wrap" id="formats" aria-labelledby="svc-h" style="padding-bottom:clamp(48px,8vw,84px)">
   <h2 id="svc-h" class="eyebrow" style="margin-bottom:12px">Seven bars, seven formats — tap one</h2>
   <div class="bars" id="bars"><!-- injected --></div>
   <div class="strip rv">
@@ -773,12 +813,17 @@ body{padding-bottom:0}
   </div>
 </footer>
 
-<!-- ═══ MOBILE DOCK ═══ -->
-<div class="dock" id="dock">
-  <a class="cta" href="/studio">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
-    Open the studio
-  </a>
+<!-- ═══ BROADCAST TIMELINE — scroll position as a scrub bar ═══ -->
+<div class="tl" id="tl" aria-label="Page timeline">
+  <span class="tl-tc"><span class="tl-rec" aria-hidden="true"></span><span id="tlNow">00:00:00:00</span></span>
+  <div class="tl-mid">
+    <div class="tl-labels" id="tlLabels"></div>
+    <div class="tl-track" id="tlTrack">
+      <div class="tl-fill" id="tlFill"></div>
+      <div class="tl-head" id="tlHead"></div>
+    </div>
+  </div>
+  <span class="tl-tc total" id="tlTotal">00:02:30:00</span>
 </div>
 
 <!-- ═══ LIGHTBOX ═══ -->
@@ -875,27 +920,30 @@ filters.innerHTML = `<button class="chip on" data-f="all" aria-pressed="true">Al
 const PH_BARS = CONFIG.cats.map(c=>`<i style="background:${c.color}"></i>`).join("");
 const bin = document.getElementById("bin");
 
+const MUTE_ICONS = `
+  <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.6 3 3.2-3.2-1.4-1.4-3.2 3.2-3.2-3.2-1.4 1.4L13.8 12l-3.2 3.2 1.4 1.4 3.2-3.2 3.2 3.2 1.4-1.4L16.6 12z"/></svg>
+  <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.8-1-3.3-2.5-4v8c1.5-.7 2.5-2.2 2.5-4zM14 3.2v2.1c2.9.9 5 3.5 5 6.7s-2.1 5.8-5 6.7v2.1c4-.9 7-4.5 7-8.8s-3-7.9-7-8.8z"/></svg>`;
+
 bin.innerHTML = CONFIG.reels.map((r,i)=>{
   const c = catOf(r.cat);
   const inner = r.src
-    ? `<video src="${r.src}" poster="${r.poster}" muted loop playsinline preload="none" aria-label="${r.t}"></video>`
+    ? `<video src="${r.src}" poster="${r.poster}" autoplay muted loop playsinline preload="metadata" aria-label="${r.t}"></video>`
     : `<div class="ph" aria-hidden="true">
          <div class="ph-bars">${PH_BARS}</div>
          <div class="ph-tc"><span>${c.label.toUpperCase()}</span><span class="ph-rec">REC</span></div>
        </div>`;
   const m = modeOf(r.mode);
-  return `<button class="tile rv" data-i="${i}" data-cat="${r.cat}" data-mode="${r.mode}" style="--c:${c.color}">
+  return `<div class="tile rv" data-i="${i}" data-cat="${r.cat}" data-mode="${r.mode}" style="--c:${c.color}" tabindex="0" role="button" aria-label="${r.t}">
       <div class="tile-frame" style="--ar:${r.ar}">
         ${inner}
-        <span class="tile-ar">${r.ar.replace("/",":")}</span>
         <span class="tile-mode">${m.label.toUpperCase()}</span>
-        <span class="tile-play" aria-hidden="true"></span>
+        <button class="tile-mute" aria-label="Unmute ${r.t}" aria-pressed="false" title="Sound">${MUTE_ICONS}</button>
       </div>
       <div class="tile-meta">
         <div class="tile-t">${r.t}</div>
         <div class="tile-d">${r.meta}</div>
       </div>
-    </button>`;
+    </div>`;
 }).join("");
 
 /* ═══ Filtering — both axes at once ═══ */
@@ -935,26 +983,41 @@ document.getElementById("bars").addEventListener("click",e=>{
 });
 render();
 
-/* ═══ Hover / in-view preview ═══ */
-bin.addEventListener("pointerenter",e=>{
-  const v = e.target.closest?.(".tile")?.querySelector("video");
-  if(v){ v.preload="metadata"; v.play().catch(()=>{}); }
-},true);
-bin.addEventListener("pointerleave",e=>{
-  const v = e.target.closest?.(".tile")?.querySelector("video");
-  if(v){ v.pause(); v.currentTime = 0; }
+/* ═══ Every monitor plays. The button is its audio fader — one
+       tile audible at a time, like soloing a channel. ═══ */
+function muteAll(){
+  bin.querySelectorAll(".tile").forEach(t=>{
+    const v=t.querySelector("video"); if(v) v.muted=true;
+    t.classList.remove("audible");
+    const b=t.querySelector(".tile-mute");
+    if(b) b.setAttribute("aria-pressed","false");
+  });
+}
+bin.addEventListener("click",e=>{
+  const btn = e.target.closest(".tile-mute");
+  if(!btn) return;
+  e.stopPropagation();
+  const tile = btn.closest(".tile");
+  const v = tile.querySelector("video");
+  if(!v) return;
+  const wasAudible = tile.classList.contains("audible");
+  muteAll();
+  if(!wasAudible){
+    v.muted=false; v.play().catch(()=>{});
+    tile.classList.add("audible");
+    btn.setAttribute("aria-pressed","true");
+  }
 },true);
 
-/* On touch, play the tile that's centred in the viewport instead. */
-if(matchMedia("(hover: none)").matches){
-  const io = new IntersectionObserver(es=>es.forEach(en=>{
-    const v = en.target.querySelector("video");
-    if(!v) return;
-    if(en.isIntersecting){ v.preload="metadata"; v.play().catch(()=>{}); }
-    else v.pause();
-  }),{ rootMargin:"-35% 0px -35% 0px" });
-  bin.querySelectorAll(".tile").forEach(t=>io.observe(t));
-}
+/* Keep offscreen monitors paused so 18 videos don't fight the CPU;
+   anything visible is always rolling. */
+const vio = new IntersectionObserver(es=>es.forEach(en=>{
+  const v = en.target.querySelector("video");
+  if(!v) return;
+  if(en.isIntersecting){ v.play().catch(()=>{}); }
+  else { v.pause(); }
+}),{ rootMargin:"180px 0px 180px 0px" });
+bin.querySelectorAll(".tile").forEach(t=>vio.observe(t));
 
 /* ═══ Lightbox ═══ */
 const lb=document.getElementById("lb"), lbFrame=document.getElementById("lbFrame"),
@@ -963,6 +1026,7 @@ let lastFocus=null;
 
 function openLB(i){
   const r = CONFIG.reels[i], c = catOf(r.cat);
+  muteAll(); // the lightbox takes over the audio channel
   lastFocus = document.activeElement;
   lbT.textContent = r.t;
   lbD.textContent = `${c.label.toUpperCase()} · ${modeOf(r.mode).label.toUpperCase()} · ${r.meta}`;
@@ -986,6 +1050,11 @@ bin.addEventListener("click",e=>{
   const t = e.target.closest(".tile");
   if(t) openLB(+t.dataset.i);
 });
+bin.addEventListener("keydown",e=>{
+  if((e.key==="Enter"||e.key===" ") && e.target.classList?.contains("tile")){
+    e.preventDefault(); openLB(+e.target.dataset.i);
+  }
+});
 document.getElementById("lbX").addEventListener("click",closeLB);
 lb.addEventListener("click",e=>{ if(e.target===lb) closeLB(); });
 addEventListener("keydown",e=>{ if(e.key==="Escape" && lb.classList.contains("open")) closeLB(); });
@@ -998,13 +1067,83 @@ document.getElementById("ftr-svc").addEventListener("click",e=>{
   state.cat=a.dataset.fcat; render();
 });
 
-/* ═══ Header state + mobile dock ═══ */
-const hdr=document.getElementById("hdr"), dock=document.getElementById("dock");
+/* ═══ Header state ═══ */
+const hdr=document.getElementById("hdr");
 addEventListener("scroll",()=>{
-  const y = scrollY;
-  hdr.classList.toggle("stuck", y>8);
-  dock.classList.toggle("show", y>560);
+  hdr.classList.toggle("stuck", scrollY>8);
 },{passive:true});
+
+/* ═══ Broadcast timeline — the page as a tape ═══
+   Scroll position maps to a timecode; sections are chapters on the
+   track. Click a label or anywhere on the track to seek. */
+const TL_SECTIONS = [
+  { id:"top",       label:"Hero" },
+  { id:"formats",   label:"Formats" },
+  { id:"modes",     label:"Modes" },
+  { id:"work",      label:"The Bin" },
+  { id:"process",   label:"Process" },
+  { id:"selfserve", label:"Start" },
+  { id:"faq",       label:"FAQ" }
+];
+const TL_TOTAL_SECONDS = 150; // reads as 00:02:30:00 @ 24fps
+const TL_FPS = 24;
+
+const tlLabels=document.getElementById("tlLabels"),
+      tlTrack=document.getElementById("tlTrack"),
+      tlFill=document.getElementById("tlFill"),
+      tlHead=document.getElementById("tlHead"),
+      tlNow=document.getElementById("tlNow");
+
+const tc = secs => {
+  const h=Math.floor(secs/3600), m=Math.floor(secs%3600/60), s=Math.floor(secs%60),
+        f=Math.floor((secs%1)*TL_FPS);
+  return [h,m,s,f].map(n=>String(n).padStart(2,"0")).join(":");
+};
+
+let tlMarks=[]; // fraction of scroll range where each section starts
+function tlMeasure(){
+  const max = document.documentElement.scrollHeight - innerHeight;
+  tlMarks = TL_SECTIONS.map(s=>{
+    const el=document.getElementById(s.id);
+    return el ? Math.min(1, Math.max(0, el.getBoundingClientRect().top + scrollY) / Math.max(1,max)) : 0;
+  });
+  // Labels sit centred over their chapter segment; segment dividers at starts
+  tlTrack.querySelectorAll(".tl-seg").forEach(el=>el.remove());
+  tlLabels.innerHTML = TL_SECTIONS.map((s,i)=>{
+    const a=tlMarks[i], b=(i<tlMarks.length-1?tlMarks[i+1]:1);
+    if(i>0){ const d=document.createElement("i"); d.className="tl-seg"; d.style.left=(a*100)+"%"; tlTrack.appendChild(d); }
+    return `<span class="tl-lbl" data-tli="${i}" style="left:${((a+b)/2*100).toFixed(2)}%">${s.label}</span>`;
+  }).join("");
+}
+
+function tlUpdate(){
+  const max = document.documentElement.scrollHeight - innerHeight;
+  const fr = max>0 ? Math.min(1, scrollY/max) : 0;
+  tlFill.style.width=(fr*100)+"%";
+  tlHead.style.left=(fr*100)+"%";
+  tlNow.textContent = tc(fr*TL_TOTAL_SECONDS);
+  let active=0;
+  tlMarks.forEach((m,i)=>{ if(fr >= m-0.001) active=i; });
+  tlLabels.querySelectorAll(".tl-lbl").forEach((l,i)=>l.classList.toggle("on", i===active));
+}
+
+tlLabels.addEventListener("click",e=>{
+  const l=e.target.closest(".tl-lbl"); if(!l) return;
+  const s=TL_SECTIONS[+l.dataset.tli];
+  (s.id==="top" ? document.body : document.getElementById(s.id))?.scrollIntoView({behavior:"smooth"});
+  if(s.id==="top") scrollTo({top:0,behavior:"smooth"});
+});
+tlTrack.addEventListener("click",e=>{
+  const r=tlTrack.getBoundingClientRect();
+  const fr=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));
+  const max=document.documentElement.scrollHeight-innerHeight;
+  scrollTo({top:fr*max,behavior:"smooth"});
+});
+
+addEventListener("scroll",tlUpdate,{passive:true});
+addEventListener("resize",()=>{tlMeasure();tlUpdate();},{passive:true});
+addEventListener("load",()=>{tlMeasure();tlUpdate();});
+tlMeasure(); tlUpdate();
 
 /* ═══ Scroll reveal ═══ */
 const rio = new IntersectionObserver(es=>es.forEach(en=>{
