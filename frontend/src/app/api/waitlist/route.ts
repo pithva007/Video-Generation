@@ -54,8 +54,11 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
 
-    // Honeypot: real users never fill this hidden field
-    if (body.company) {
+    // Honeypot: real users never fill this hidden field. Report success (not an
+    // error) so a bot can't tell it was filtered. The field is named "hp" here
+    // and rendered with a non-autofill name on the client so genuine visitors —
+    // including those with password managers/autofill — never trip it.
+    if (body.hp || body.company) {
       return NextResponse.json({ success: true });
     }
 
@@ -66,7 +69,7 @@ export async function POST(req: NextRequest) {
     if (name.length < 2 || name.length > 100) {
       return NextResponse.json({ error: "Please enter your name." }, { status: 400 });
     }
-    if (!/^[+()\-\s\d]{7,20}$/.test(phone)) {
+    if (!/^[+().\-\s\d]{7,25}$/.test(phone)) {
       return NextResponse.json({ error: "Please enter a valid phone number." }, { status: 400 });
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) {
