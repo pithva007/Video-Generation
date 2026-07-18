@@ -19,6 +19,12 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// On the backend-less waitlist/marketing deploy there is no auth API: every
+// /api/auth/me returns 401, which the api-client turns into a hard redirect to
+// /login and leaves pages hanging on "Loading Studio...". In that mode we skip
+// the auth check entirely so the waitlist pages render immediately.
+const WAITLIST_MODE = process.env.NEXT_PUBLIC_WAITLIST_MODE === "true";
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
@@ -27,6 +33,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   const loadUserData = async () => {
+    // Waitlist deploy has no auth backend — don't call /api/auth/me (it 401s and
+    // triggers a redirect that hangs the page). Treat as logged-out and finish.
+    if (WAITLIST_MODE) {
+      setUser(null);
+      setWorkspaces([]);
+      setActiveWorkspace(null);
+      setActiveWorkspaceId(null);
+      setIsLoading(false);
+      return;
+    }
     try {
       // Fetch user profile
       const profile = await api.auth.me();
