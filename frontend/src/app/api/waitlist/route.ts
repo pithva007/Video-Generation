@@ -54,19 +54,11 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
 
-    // Honeypot: real users never fill this hidden field. Report success (not an
-    // error) so a bot can't tell it was filtered. The field is named "hp" here
-    // and rendered with a non-autofill name on the client so genuine visitors —
-    // including those with password managers/autofill — never trip it.
-    //
-    // We deliberately do NOT treat a filled "company" as a bot signal: browsers
-    // autofill a field named "company", so the old honeypot silently dropped
-    // real signups. Any lingering client that still sends "company" is written
-    // normally; only the non-autofill "hp" field filters bots.
-    if (body.hp) {
-      return NextResponse.json({ success: true });
-    }
-
+    // No honeypot/bot filtering here on purpose. A hidden-field honeypot kept
+    // getting autofilled by real users' browsers/password managers, which
+    // silently dropped genuine signups (returned success but wrote nothing).
+    // For a waitlist, never losing a real signup outweighs basic bot spam; add
+    // rate-limiting or a captcha later if spam becomes a real problem.
     const name = String(body.name || "").trim();
     const phone = String(body.phone || "").trim();
     const email = String(body.email || "").trim();

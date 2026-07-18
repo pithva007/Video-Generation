@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -12,11 +12,6 @@ const waitlistSchema = z.object({
     .string()
     .regex(/^[+().\-\s\d]{7,25}$/, "Please enter a valid phone number."),
   email: z.string().email("Please enter a valid email address."),
-  // NOTE: the honeypot is intentionally NOT part of this schema. Password
-  // managers / browser autofill routinely populate an off-screen field, and a
-  // schema rule on it would fail validation with no visible error — silently
-  // killing the submit for real users. It's read via a ref and checked
-  // server-side instead (see the hidden input below).
 });
 
 type WaitlistFields = z.infer<typeof waitlistSchema>;
@@ -34,16 +29,13 @@ export function WaitlistForm() {
     resolver: zodResolver(waitlistSchema),
   });
 
-  // Honeypot value lives outside react-hook-form so it can never block a submit.
-  const honeypotRef = useRef<HTMLInputElement>(null);
-
   const onSubmit = async (data: WaitlistFields) => {
     setError(null);
     try {
       const res = await fetch("/api/waitlist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...data, hp: honeypotRef.current?.value ?? "" }),
+        body: JSON.stringify(data),
       });
       const payload = await res.json();
       if (!res.ok) {
@@ -144,20 +136,6 @@ export function WaitlistForm() {
           />
           {errors.email && <p className="text-xs text-error mt-1">{errors.email.message}</p>}
         </div>
-
-        {/* Honeypot — hidden from humans, tempting to bots. Uses a non-semantic
-            name ("hp_field") so browser autofill won't populate it, and is read
-            via ref (not registered with react-hook-form) so it never affects
-            validation. The server drops any submission where it is non-empty. */}
-        <input
-          type="text"
-          name="hp_field"
-          tabIndex={-1}
-          autoComplete="off"
-          aria-hidden="true"
-          className="absolute left-[-9999px] h-0 w-0 opacity-0"
-          ref={honeypotRef}
-        />
 
         <button
           type="submit"
