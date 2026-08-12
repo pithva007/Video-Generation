@@ -25,13 +25,13 @@ The three MODES (how scenes get their visuals):
 - Durations of 15, 30, 60 or 90 seconds
 - Synthesized voiceover paced per scene; clips are looped or trimmed to the narration
 - Phrase timed subtitles, burned in, plus the SRT file
-- Background music bed mixed at −18 dB
+- Background music bed mixed at 18 dB
 - A fading title card generated from the project title
 - A live pipeline view: research → planning → asset generation → render
 
 ## Facts
 
-- Self-hosted: FastAPI backend, Celery workers, PostgreSQL, Redis, MinIO and a Next.js
+- Self hosted: FastAPI backend, Celery workers, PostgreSQL, Redis, MinIO and a Next.js
   frontend, orchestrated with Docker Compose.
 - The only external costs are provider API keys; the default configuration runs on
   free tiers. A per-stage cost ledger tracks estimated spend for every job.

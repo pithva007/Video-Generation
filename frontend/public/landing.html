@@ -718,7 +718,7 @@ body{padding-bottom:68px}
             <tr><th scope="row">Video master</th><td><b>1080p H.264</b><br><span style="font-size:11px;color:#6E6A62">Vertical 1080×1920, landscape or square</span></td></tr>
             <tr><th scope="row">Voiceover</th><td><b>Synthesized</b></td></tr>
             <tr><th scope="row">Subtitles</th><td><b>Burned + SRT</b></td></tr>
-            <tr><th scope="row">Music bed</th><td><b>Mixed at -18 dB</b></td></tr>
+            <tr><th scope="row">Music bed</th><td><b>Mixed at 18 dB</b></td></tr>
             <tr><th scope="row">Title card</th><td><b>Burned in</b><br><span style="font-size:11px;color:#6E6A62">Fades in over the opening scene</span></td></tr>
           </tbody>
         </table>
@@ -779,11 +779,11 @@ body{padding-bottom:68px}
       </details>
       <details>
         <summary>What does it cost to run?</summary>
-        <p>The platform is self-hosted with FastAPI, Celery, Postgres, Redis and Next.js in Docker. The only external costs are the API keys you plug in, and every provider in the default configuration has a workable free tier. A cost ledger tracks estimated spend per stage of every job so nothing surprises you.</p>
+        <p>The platform is self hosted with FastAPI, Celery, Postgres, Redis and Next.js in Docker. The only external costs are the API keys you plug in, and every provider in the default configuration has a workable free tier. A cost ledger tracks estimated spend per stage of every job so nothing surprises you.</p>
       </details>
       <details>
         <summary>How do I start?</summary>
-        <p>Create an account, press New Video, and paste a title and a script. A workspace is provisioned automatically on sign-up, the form is the whole brief, and your first master is about three minutes away.</p>
+        <p>Create an account, press New Video, and paste a title and a script. A workspace is provisioned automatically on signup, the form is the whole brief, and your first master is about three minutes away.</p>
       </details>
     </div>
   </div>
@@ -1234,7 +1234,7 @@ document.getElementById("yr").textContent = new Date().getFullYear();
     "Licensed stock footage matched per scene (no web scraping)",
     "Optional AI generated clips via serverless backends",
     "Synthesized voiceover with phrase timed burned subtitles",
-    "Background music bed mixed at -18 dB",
+    "Background music bed mixed at 18 dB",
     "9:16, 16:9 and 1:1 masters at 15, 30, 60 or 90 seconds"
   ],
   "offers":{"@type":"Offer","price":"0","priceCurrency":"USD","description":"Self hosted; external provider API keys supply the generation capacity."}
