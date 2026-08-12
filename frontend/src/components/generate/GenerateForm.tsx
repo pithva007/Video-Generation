@@ -65,7 +65,7 @@ export function GenerateForm() {
   const onSubmit = async (data: GenerateFields) => {
     setError(null);
     if (!activeWorkspace) {
-      setError("Your workspace is still loading — try again in a moment.");
+      setError("Your workspace is still loading, please try again in a moment.");
       return;
     }
     try {

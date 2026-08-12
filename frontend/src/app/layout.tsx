@@ -25,7 +25,7 @@ const martianMono = Martian_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ShoAI — AI Video Production",
+  title: "ShoAI | AI Video Production",
   description: "Professional short-form video generation from title and script.",
 };
 

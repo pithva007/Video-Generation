@@ -148,7 +148,7 @@ export function WaitlistForm() {
       </form>
 
       <p className="text-center mt-6 font-mono text-[9px] uppercase tracking-[.08em] text-text-muted">
-        No spam — one message when your seat is ready
+        No spam. One message when your seat is ready.
       </p>
     </div>
   );

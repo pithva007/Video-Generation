@@ -37,7 +37,7 @@ export default function LoginPage() {
           <p className="text-[clamp(15px,2vw,18px)] text-text-secondary max-w-[46ch] mb-9">
             Give ShoAI a title and a script. It researches, plans scenes,
             sources licensed footage, voices the narration and renders a
-            finished vertical video — automatically.
+            finished vertical video automatically.
           </p>
 
           {/* Seven-bar pipeline menu */}
