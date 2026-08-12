@@ -1,11 +1,11 @@
 # ShoAI
 
-> ShoAI is a self-hosted, automated short-form video production pipeline. Give it a
+> ShoAI is a self-hosted, automated short form video production pipeline. Give it a
 > title and a narration script and it researches the topic, plans scenes, sources
 > licensed stock footage, synthesizes the voiceover, times subtitles and renders a
 > finished 1080p video in about three minutes, with live stage-by-stage progress.
 
-ShoAI is a script-to-video platform with three build modes and seven content formats.
+ShoAI is a script to video platform with three build modes and seven content formats.
 
 The seven FORMATS (what gets made): ad films, UGC-style ads, explainers, product videos,
 course and micro-learning videos, micro dramas, and motivational reels.
@@ -24,7 +24,7 @@ The three MODES (how scenes get their visuals):
 - 1080p H.264 master (9:16 vertical 1080×1920, 16:9, or 1:1, chosen per project)
 - Durations of 15, 30, 60 or 90 seconds
 - Synthesized voiceover paced per scene; clips are looped or trimmed to the narration
-- Phrase-timed subtitles, burned in, plus the SRT file
+- Phrase timed subtitles, burned in, plus the SRT file
 - Background music bed mixed at −18 dB
 - A fading title card generated from the project title
 - A live pipeline view: research → planning → asset generation → render
