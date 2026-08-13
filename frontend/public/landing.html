@@ -532,7 +532,7 @@ body{padding-bottom:68px}
     <div><b>1080p</b><span>H.264 master + SRT subtitles</span></div>
     <div><b>~3 min</b><span>Script to finished master</span></div>
     <div><b>3</b><span>Aspect ratios: 9:16, 16:9, 1:1</span></div>
-    <div><b>100%</b><span>Licensed stock footage</span></div>
+    <div><b>Licensed</b><span>Stock footage</span></div>
   </div>
 </section>
 
@@ -551,7 +551,7 @@ body{padding-bottom:68px}
         <h3>Licensed Stock</h3>
         <p>Real footage from licensed stock libraries, matched to your script scene by scene.</p>
         <ul>
-          <li>Every clip carries a confirmed licence with no scraping, ever</li>
+          <li>Stock footage is sourced through licensed stock providers and matched to scenes automatically</li>
           <li>Orientation matched to your aspect ratio</li>
           <li>Real people, real places, zero uncanny valley</li>
           <li>The fastest path to a finished master</li>
@@ -595,7 +595,7 @@ body{padding-bottom:68px}
       </div>
     </div>
 
-    <p class="mono" style="color:var(--dim);margin-top:20px;max-width:70ch;line-height:1.7">
+    <p class="mono" style="color:var(--dim);margin-top:40px;max-width:70ch;line-height:1.7">
       Whatever the mode, the rest of the pipeline is identical: AI voiceover, phrase timed subtitles, background music bed, per scene pacing locked to the narration, and an FFmpeg master with your title burned in.
     </p>
   </div>
@@ -762,7 +762,7 @@ body{padding-bottom:68px}
       </details>
       <details>
         <summary>Where does the footage come from?</summary>
-        <p>Licensed stock libraries, fetched through their official APIs: every clip arrives with a confirmed licence and is matched to your project's aspect ratio. The pipeline never scrapes the web for video. When a scene can't be covered by the library, AI generation can fill the gap through serverless backends.</p>
+        <p>Licensed stock libraries, fetched through official provider APIs and matched to your project's aspect ratio. The pipeline sources stock footage through licensed providers without web scraping. When a scene can't be covered by the library, AI generation can fill the gap through serverless backends.</p>
       </details>
       <details>
         <summary>Is the video fully AI generated?</summary>
@@ -1247,7 +1247,7 @@ document.getElementById("yr").textContent = new Date().getFullYear();
   "mainEntity":[
     {"@type":"Question","name":"What exactly does ShoAI do?","acceptedAnswer":{"@type":"Answer","text":"It turns a title and a narration script into a finished short form video. The pipeline extracts keywords, researches facts from live web search, plans a scene by scene timeline, matches licensed stock footage to each scene, synthesizes the voiceover, times subtitles phrase by phrase, mixes a music bed and renders a 1080p H.264 master with your title burned in. You watch every stage happen live on the job page."}},
     {"@type":"Question","name":"How long does one video take?","acceptedAnswer":{"@type":"Answer","text":"Around three minutes from pressing Generate to a playable master on a standard 15 to 30 second brief. Research is roughly half a minute, assembly and voiceover about ninety seconds, and the FFmpeg render lands in the same minute. Free tier API rate limits can add retries; the pipeline waits them out automatically."}},
-    {"@type":"Question","name":"Where does the footage come from?","acceptedAnswer":{"@type":"Answer","text":"Licensed stock libraries, fetched through their official APIs: every clip arrives with a confirmed licence and is matched to your project's aspect ratio. The pipeline never scrapes the web for video. When a scene can't be covered by the library, AI generation can fill the gap through serverless backends."}},
+    {"@type":"Question","name":"Where does the footage come from?","acceptedAnswer":{"@type":"Answer","text":"Licensed stock libraries, fetched through official provider APIs and matched to your project's aspect ratio. The pipeline sources stock footage through licensed providers without web scraping. When a scene can't be covered by the library, AI generation can fill the gap through serverless backends."}},
     {"@type":"Question","name":"Is the video fully AI generated?","acceptedAnswer":{"@type":"Answer","text":"By default, no. The footage is real licensed stock, which is why the output doesn't have the uncanny \"generated\" look. The AI does the editorial work: research, scene planning, footage matching, voiceover, subtitle timing and assembly. If you want fully generated visuals, a single environment flag switches every scene to text to video generation."}},
     {"@type":"Question","name":"What formats and ratios do I get?","acceptedAnswer":{"@type":"Answer","text":"1080p H.264 masters in 9:16 vertical (1080×1920) for Reels, Shorts and TikTok, 16:9 for YouTube, or 1:1 for feed, chosen per project. Every job also delivers the SRT subtitle file alongside the burned captions, and durations run 15, 30, 60 or 90 seconds."}},
     {"@type":"Question","name":"Who owns the output?","acceptedAnswer":{"@type":"Answer","text":"You do. The stock footage is licensed for use through the provider's API terms, the voiceover and edit are generated on your account, and the master lands in your workspace's storage. Download it and publish it wherever you like."}},

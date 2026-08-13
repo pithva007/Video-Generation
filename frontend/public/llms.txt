@@ -37,7 +37,7 @@ The three MODES (how scenes get their visuals):
   free tiers. A per-stage cost ledger tracks estimated spend for every job.
 - Rate-limited providers are handled with waiting retries and a circuit breaker.
 - Research results are cached by topic hash, so repeated topics cost nothing.
-- All stock footage carries a confirmed licence from the provider's API.
+- Stock footage is sourced through licensed stock providers and matched to scenes automatically.
 - Output ownership sits with the account that generated it.
 
 ## Pages
