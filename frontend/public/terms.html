@@ -6,283 +6,438 @@
   <title>Terms &amp; Conditions — ShoAI</title>
   <meta name="description" content="Terms &amp; Conditions for ShoAI by QuantumAI OS Private Limited.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Martian+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/big-shoulders-display-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/martian-mono-300.woff2" as="font" type="font/woff2" crossorigin>
+  
   <style>
+    @font-face{font-family:'Big Shoulders Display';font-style:normal;font-weight:400 900;font-display:swap;src:url(/fonts/big-shoulders-display-400.woff2) format('woff2')}
+    @font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 600;font-display:swap;src:url(/fonts/instrument-sans-400.woff2) format('woff2')}
+    @font-face{font-family:'Martian Mono';font-style:normal;font-weight:300 600;font-display:swap;src:url(/fonts/martian-mono-300.woff2) format('woff2')}
+
     :root {
-      --bg: #141312;
-      --surface: #1C1A18;
-      --card: #24221F;
-      --line: #33302B;
-      --text: #F3EFEA;
-      --dim: #9E988F;
-      --wa: #FFD43B;
-      --font-body: 'Instrument Sans', system-ui, sans-serif;
-      --font-display: 'Big Shoulders Display', sans-serif;
-      --font-mono: 'Martian Mono', monospace;
-      --r: 8px;
+      --ink: #0E0F11;
+      --bg: #17191C;
+      --panel: #202329;
+      --panel-2: #282C33;
+      --line: #33373F;
+      --fg: #E8E9EC;
+      --muted: #959BA5;
+      --dim: #6B717B;
+
+      --b-white: #D9DCE1; --b-yellow: #E0C400; --b-cyan: #00BFC8; --b-green: #00B050;
+      --b-magenta: #C4009B; --b-red: #D42A1E; --b-blue: #3D4FE6;
+
+      --wa: #25D366;
+      --wa-ink: #07301A;
+
+      --display: "Big Shoulders Display", "Arial Narrow", Impact, system-ui, sans-serif;
+      --body: "Instrument Sans", system-ui, -apple-system, sans-serif;
+      --mono: "Martian Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+      --pad: clamp(16px, 5vw, 64px);
+      --r: 4px;
     }
+
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
     body {
       background: var(--bg);
-      color: var(--text);
-      font-family: var(--font-body);
+      color: var(--fg);
+      font-family: var(--body);
       font-size: 16px;
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
-      padding: 40px 20px 80px;
+      overflow-x: hidden;
     }
-    a { color: var(--wa); text-decoration: underline; }
-    a:hover { brightness: 1.1; }
-    .wrap { max-width: 800px; margin: 0 auto; }
-    .header { border-bottom: 1px solid var(--line); padding-bottom: 28px; margin-bottom: 40px; }
-    .eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--wa); display: block; margin-bottom: 8px; }
-    h1 { font-family: var(--font-display); font-size: clamp(36px, 6vw, 56px); font-weight: 800; text-transform: uppercase; line-height: 1.1; margin-bottom: 12px; }
-    .date { font-family: var(--font-mono); font-size: 12px; color: var(--dim); margin-bottom: 16px; }
-    .notice { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-top: 20px; font-size: 14.5px; }
-    section { margin-bottom: 32px; }
-    h2 { font-family: var(--font-display); font-size: 24px; font-weight: 700; text-transform: uppercase; border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 14px; color: var(--text); }
-    p { margin-bottom: 12px; color: #E2DDD5; }
-    ul { margin: 12px 0 16px 24px; color: var(--dim); }
-    li { margin-bottom: 6px; }
-    .box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; }
-    footer { border-top: 1px solid var(--line); padding-top: 32px; text-align: center; font-family: var(--font-mono); font-size: 12px; color: var(--dim); margin-top: 60px; }
-    .back { display: inline-block; margin-top: 16px; color: var(--wa); font-weight: 500; text-decoration: none; }
-    .back:hover { text-decoration: underline; }
+
+    ::selection { background: var(--wa); color: var(--wa-ink); }
+    :focus-visible { outline: 2px solid var(--wa); outline-offset: 3px; border-radius: 2px; }
+
+    a { color: var(--fg); text-decoration: none; }
+    a.link { color: var(--wa); text-decoration: underline; }
+    a.link:hover { filter: brightness(1.1); }
+
+    /* ── type ── */
+    .eyebrow {
+      font-family: var(--mono); font-size: 10px; font-weight: 400;
+      letter-spacing: .16em; text-transform: uppercase; color: var(--dim);
+    }
+    .h-display {
+      font-family: var(--display); font-weight: 900; line-height: .88;
+      letter-spacing: -.01em; text-transform: uppercase;
+    }
+    .h2 {
+      font-family: var(--display); font-weight: 800; text-transform: uppercase;
+      font-size: clamp(24px, 4vw, 36px); line-height: .95; letter-spacing: -.005em;
+      border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 14px;
+      color: var(--fg);
+    }
+    .lede { font-size: clamp(15px, 3.6vw, 18px); color: var(--muted); max-width: 68ch; }
+    .mono { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; }
+
+    /* ── shell ── */
+    .wrap { max-width: 1240px; margin: 0 auto; padding-left: var(--pad); padding-right: var(--pad); }
+    .content-wrap { max-width: 900px; margin: 0 auto; }
+
+    /* ── header ── */
+    .hdr {
+      position: sticky; top: 0; z-index: 60;
+      background: rgba(23, 25, 28, .88); backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line);
+    }
+    .hdr-in { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 60px; }
+    .logo { display: flex; align-items: center; gap: 9px; }
+    .logo-bars { display: flex; height: 20px; width: 22px; border-radius: 1px; overflow: hidden; flex: none; }
+    .logo-bars i { flex: 1; }
+    .logo-txt { font-family: var(--display); font-weight: 900; font-size: 21px; text-transform: uppercase; letter-spacing: .01em; white-space: nowrap; }
+    .nav { display: flex; gap: 24px; }
+    .nav a { font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+    .nav a:hover { color: var(--fg); }
+
+    .cta-sm {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--wa); color: var(--wa-ink);
+      font-family: var(--display); font-weight: 800; text-transform: uppercase;
+      font-size: 15px; letter-spacing: .02em; padding: 7px 14px 5px; border-radius: var(--r);
+      transition: transform .12s ease, filter .12s ease;
+    }
+    .cta-sm:hover { filter: brightness(1.09); transform: translateY(-1px); }
+
+    /* ── legal document components ── */
+    .doc-hero { padding-block: clamp(40px, 7vw, 70px) 32px; border-bottom: 1px solid var(--line); margin-bottom: 44px; }
+    .doc-hero h1 { font-size: clamp(42px, 9vw, 84px); margin-bottom: 16px; }
+    .date-badge {
+      display: inline-block; font-family: var(--mono); font-size: 11px;
+      color: var(--wa); background: rgba(37, 211, 106, 0.08);
+      border: 1px solid rgba(37, 211, 106, 0.25); border-radius: var(--r);
+      padding: 4px 10px; margin-bottom: 20px;
+    }
+
+    .notice-box {
+      background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--wa);
+      border-radius: var(--r); padding: 18px 20px; margin-top: 24px; font-size: 15px; color: var(--fg);
+    }
+
+    section.legal-sec { margin-bottom: 40px; }
+    section.legal-sec p { margin-bottom: 12px; color: #D8DAE0; font-size: 15.5px; }
+    section.legal-sec p:last-child { margin-bottom: 0; }
+    ul.legal-list { margin: 12px 0 16px 20px; color: var(--muted); list-style-type: disc; }
+    ul.legal-list li { margin-bottom: 6px; line-height: 1.5; }
+
+    .card-panel {
+      background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
+      padding: 20px; margin-top: 16px;
+    }
+
+    /* ── footer ── */
+    .ftr { border-top: 1px solid var(--line); padding-block: 48px 36px; background: var(--ink); margin-top: 80px; }
+    .ftr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 32px; margin-bottom: 40px; }
+    .ftr h4 { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin-bottom: 14px; }
+    .ftr ul { list-style: none; margin: 0; }
+    .ftr li { margin-bottom: 8px; }
+    .ftr a { font-size: 14px; color: var(--muted); }
+    .ftr a:hover { color: var(--fg); }
+    .ftr-base { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-family: var(--mono); font-size: 11px; color: var(--dim); border-top: 1px solid var(--line); padding-top: 24px; }
+
+    .back-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase;
+      color: var(--wa); border: 1px solid var(--line); background: var(--panel);
+      padding: 10px 18px; border-radius: var(--r); transition: background .12s ease, border-color .12s ease;
+    }
+    .back-btn:hover { background: var(--panel-2); border-color: var(--wa); }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header class="header">
+
+  <!-- ═══ HEADER ═══ -->
+  <header class="hdr">
+    <div class="wrap hdr-in">
+      <a href="/landing.html" class="logo">
+        <span class="logo-bars" aria-hidden="true">
+          <i style="background:var(--b-white)"></i><i style="background:var(--b-yellow)"></i><i style="background:var(--b-cyan)"></i><i style="background:var(--b-green)"></i><i style="background:var(--b-magenta)"></i><i style="background:var(--b-red)"></i><i style="background:var(--b-blue)"></i>
+        </span>
+        <span class="logo-txt">Sho<span style="color:var(--wa)">AI</span></span>
+      </a>
+
+      <nav class="nav">
+        <a href="/landing.html">Home</a>
+        <a href="/studio">Studio</a>
+        <a href="/generate">New Video</a>
+        <a href="/landing.html#faq">FAQ</a>
+      </nav>
+
+      <a href="/studio" class="cta-sm">
+        <span>Open Studio</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- ═══ MAIN CONTENT ═══ -->
+  <main class="wrap content-wrap">
+    <div class="doc-hero">
       <span class="eyebrow">Legal Agreement</span>
-      <h1>Terms &amp; Conditions</h1>
-      <div class="date">Last Updated: August 13, 2026</div>
-      <p>These Terms &amp; Conditions (&quot;Terms&quot;) govern your access to and use of <strong>SHOAI</strong>, an AI-powered video production platform operated by <strong>QuantumAI OS Private Limited</strong> (&quot;SHOAI&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;).</p>
-      <div class="notice">
+      <h1 class="h-display">Terms &amp; Conditions</h1>
+      <div class="date-badge">LAST UPDATED: AUGUST 13, 2026</div>
+      <p class="lede">
+        These Terms &amp; Conditions (&quot;Terms&quot;) govern your access to and use of <strong>SHOAI</strong>, an AI-powered video production platform operated by <strong>QuantumAI OS Private Limited</strong> (&quot;SHOAI&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;).
+      </p>
+      <div class="notice-box">
         By creating an account, accessing the platform, purchasing a subscription, credits, or any other paid service, you agree to these Terms. If you do not agree, please do not use SHOAI.
       </div>
-    </header>
+    </div>
 
-    <main>
-      <section>
-        <h2>1. About SHOAI</h2>
-        <p>SHOAI is a software platform that helps users create short-form videos from titles, scripts, prompts, and other user-provided materials.</p>
-        <p>Depending on the selected format and mode, SHOAI may use automated research, licensed stock footage, AI-generated visuals, AI-generated voiceovers, music, subtitles, and automated video rendering.</p>
-        <p>SHOAI is intended to assist with video production and does not guarantee that every generated video will meet a user's specific creative, factual, commercial, or technical expectations.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">1. About SHOAI</h2>
+      <p>SHOAI is a software platform that helps users create short-form videos from titles, scripts, prompts, and other user-provided materials.</p>
+      <p>Depending on the selected format and mode, SHOAI may use automated research, licensed stock footage, AI-generated visuals, AI-generated voiceovers, music, subtitles, and automated video rendering.</p>
+      <p>SHOAI is intended to assist with video production and does not guarantee that every generated video will meet a user's specific creative, factual, commercial, or technical expectations.</p>
+    </section>
 
-      <section>
-        <h2>2. Account Registration</h2>
-        <p>You must provide accurate information when creating an account.</p>
-        <p>You are responsible for maintaining the confidentiality of your login credentials and for all activity conducted through your account.</p>
-        <p>You must notify us promptly if you believe your account has been accessed without authorization.</p>
-        <p>You must be at least 18 years old, or have the necessary authorization from a parent, guardian, or organization to use the service.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">2. Account Registration</h2>
+      <p>You must provide accurate information when creating an account.</p>
+      <p>You are responsible for maintaining the confidentiality of your login credentials and for all activity conducted through your account.</p>
+      <p>You must notify us promptly if you believe your account has been accessed without authorization.</p>
+      <p>You must be at least 18 years old, or have the necessary authorization from a parent, guardian, or organization to use the service.</p>
+    </section>
 
-      <section>
-        <h2>3. User Content</h2>
-        <p>You may provide scripts, text, images, logos, trademarks, audio, video, prompts, or other materials (&quot;User Content&quot;) to create videos.</p>
-        <p>You are solely responsible for ensuring that you have all necessary rights, permissions, licenses, and consents to use User Content through SHOAI.</p>
-        <p>You must not upload or provide content that:</p>
-        <ul>
-          <li>infringes copyright, trademark, privacy, publicity, or other rights;</li>
-          <li>is unlawful, fraudulent, deceptive, or misleading;</li>
-          <li>impersonates another person without appropriate authorization;</li>
-          <li>contains malicious code or attempts to compromise the platform;</li>
-          <li>violates applicable laws or regulations; or</li>
-          <li>violates the terms or policies of third-party platforms or services.</li>
-        </ul>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">3. User Content</h2>
+      <p>You may provide scripts, text, images, logos, trademarks, audio, video, prompts, or other materials (&quot;User Content&quot;) to create videos.</p>
+      <p>You are solely responsible for ensuring that you have all necessary rights, permissions, licenses, and consents to use User Content through SHOAI.</p>
+      <p>You must not upload or provide content that:</p>
+      <ul class="legal-list">
+        <li>infringes copyright, trademark, privacy, publicity, or other rights;</li>
+        <li>is unlawful, fraudulent, deceptive, or misleading;</li>
+        <li>impersonates another person without appropriate authorization;</li>
+        <li>contains malicious code or attempts to compromise the platform;</li>
+        <li>violates applicable laws or regulations; or</li>
+        <li>violates the terms or policies of third-party platforms or services.</li>
+      </ul>
+    </section>
 
-      <section>
-        <h2>4. AI-Generated Content</h2>
-        <p>SHOAI uses artificial intelligence and automated systems to generate and assemble video content.</p>
-        <p>AI-generated content may contain inaccuracies, inconsistencies, unexpected visual or audio results, factual errors, or other imperfections.</p>
-        <p>You are responsible for reviewing your generated video before publishing, distributing, advertising, or otherwise using it.</p>
-        <p>SHOAI does not guarantee that AI-generated content will be unique, error-free, suitable for a particular purpose, or free from similarity to content generated for other users.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">4. AI-Generated Content</h2>
+      <p>SHOAI uses artificial intelligence and automated systems to generate and assemble video content.</p>
+      <p>AI-generated content may contain inaccuracies, inconsistencies, unexpected visual or audio results, factual errors, or other imperfections.</p>
+      <p>You are responsible for reviewing your generated video before publishing, distributing, advertising, or otherwise using it.</p>
+      <p>SHOAI does not guarantee that AI-generated content will be unique, error-free, suitable for a particular purpose, or free from similarity to content generated for other users.</p>
+    </section>
 
-      <section>
-        <h2>5. Research and Information</h2>
-        <p>Certain SHOAI workflows may use automated web research or third-party information sources to assist with scene planning and content creation.</p>
-        <p>Information obtained through automated research may be incomplete, outdated, inaccurate, or incorrectly interpreted.</p>
-        <p>SHOAI does not guarantee the accuracy or completeness of research-derived information. You are responsible for independently verifying material facts before using generated content for commercial, educational, legal, financial, medical, or other consequential purposes.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">5. Research and Information</h2>
+      <p>Certain SHOAI workflows may use automated web research or third-party information sources to assist with scene planning and content creation.</p>
+      <p>Information obtained through automated research may be incomplete, outdated, inaccurate, or incorrectly interpreted.</p>
+      <p>SHOAI does not guarantee the accuracy or completeness of research-derived information. You are responsible for independently verifying material facts before using generated content for commercial, educational, legal, financial, medical, or other consequential purposes.</p>
+    </section>
 
-      <section>
-        <h2>6. Stock Footage and Third-Party Assets</h2>
-        <p>SHOAI may use footage, images, music, fonts, voice technology, AI models, APIs, and other assets provided by third parties.</p>
-        <p>Stock footage and other third-party assets are subject to the applicable licenses and terms of the respective providers.</p>
-        <p>Where SHOAI provides licensed stock footage, the applicable third-party license governs the permitted use of that particular asset.</p>
-        <p>You must not represent third-party assets as being exclusively owned by you where the applicable license does not permit such use.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">6. Stock Footage and Third-Party Assets</h2>
+      <p>SHOAI may use footage, images, music, fonts, voice technology, AI models, APIs, and other assets provided by third parties.</p>
+      <p>Stock footage and other third-party assets are subject to the applicable licenses and terms of the respective providers.</p>
+      <p>Where SHOAI provides licensed stock footage, the applicable third-party license governs the permitted use of that particular asset.</p>
+      <p>You must not represent third-party assets as being exclusively owned by you where the applicable license does not permit such use.</p>
+    </section>
 
-      <section>
-        <h2>7. Ownership of User Content and Output</h2>
-        <p>You retain your rights in the original User Content that you submit to SHOAI.</p>
-        <p>Subject to these Terms, payment of applicable fees, and any third-party rights or licenses applicable to individual assets, you may use videos generated through your account for your permitted personal or commercial purposes.</p>
-        <p>Certain elements incorporated into a generated video may be subject to third-party licenses, and those rights do not transfer to you merely because they appear in your generated video.</p>
-        <p>SHOAI does not claim ownership of your original User Content.</p>
-        <p>You grant SHOAI a limited license to process, reproduce, transmit, store, and otherwise use your User Content only as reasonably necessary to provide, maintain, secure, and improve the service, subject to our Privacy Policy and applicable law.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">7. Ownership of User Content and Output</h2>
+      <p>You retain your rights in the original User Content that you submit to SHOAI.</p>
+      <p>Subject to these Terms, payment of applicable fees, and any third-party rights or licenses applicable to individual assets, you may use videos generated through your account for your permitted personal or commercial purposes.</p>
+      <p>Certain elements incorporated into a generated video may be subject to third-party licenses, and those rights do not transfer to you merely because they appear in your generated video.</p>
+      <p>SHOAI does not claim ownership of your original User Content.</p>
+      <p>You grant SHOAI a limited license to process, reproduce, transmit, store, and otherwise use your User Content only as reasonably necessary to provide, maintain, secure, and improve the service, subject to our Privacy Policy and applicable law.</p>
+    </section>
 
-      <section>
-        <h2>8. Commercial Use</h2>
-        <p>Paid users may use eligible generated outputs for commercial purposes, subject to:</p>
-        <ul>
-          <li>these Terms;</li>
-          <li>the applicable subscription or usage plan;</li>
-          <li>third-party asset licenses;</li>
-          <li>applicable laws; and</li>
-          <li>the policies of platforms on which the content is published.</li>
-        </ul>
-        <p>You are responsible for obtaining any additional permissions required for commercial use of people, brands, trademarks, products, locations, music, or other third-party material included in your content.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">8. Commercial Use</h2>
+      <p>Paid users may use eligible generated outputs for commercial purposes, subject to:</p>
+      <ul class="legal-list">
+        <li>these Terms;</li>
+        <li>the applicable subscription or usage plan;</li>
+        <li>third-party asset licenses;</li>
+        <li>applicable laws; and</li>
+        <li>the policies of platforms on which the content is published.</li>
+      </ul>
+      <p>You are responsible for obtaining any additional permissions required for commercial use of people, brands, trademarks, products, locations, music, or other third-party material included in your content.</p>
+    </section>
 
-      <section>
-        <h2>9. Payments, Subscriptions and Credits</h2>
-        <p>Certain SHOAI features require payment.</p>
-        <p>Prices, subscription terms, usage limits, credits, and included features are displayed at the time of purchase.</p>
-        <p>Subscriptions may automatically renew unless cancelled before the applicable renewal date.</p>
-        <p>Credits or usage allowances may have expiration dates, restrictions, or other conditions specified at the time of purchase.</p>
-        <p>You authorize SHOAI and its payment service providers to charge the applicable payment method for purchases and recurring subscriptions that you have authorized.</p>
-        <p>We may change pricing for future purchases or renewal periods by providing reasonable notice where required by applicable law.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">9. Payments, Subscriptions and Credits</h2>
+      <p>Certain SHOAI features require payment.</p>
+      <p>Prices, subscription terms, usage limits, credits, and included features are displayed at the time of purchase.</p>
+      <p>Subscriptions may automatically renew unless cancelled before the applicable renewal date.</p>
+      <p>Credits or usage allowances may have expiration dates, restrictions, or other conditions specified at the time of purchase.</p>
+      <p>You authorize SHOAI and its payment service providers to charge the applicable payment method for purchases and recurring subscriptions that you have authorized.</p>
+      <p>We may change pricing for future purchases or renewal periods by providing reasonable notice where required by applicable law.</p>
+    </section>
 
-      <section>
-        <h2>10. Refunds and Cancellations</h2>
-        <p>Because SHOAI is a digital service that may consume AI-generation, media, rendering, and other third-party resources when a job is initiated, payments for completed generations or consumed credits are generally non-refundable.</p>
-        <p>Refunds may be considered on a case-by-case basis for:</p>
-        <ul>
-          <li>duplicate charges;</li>
-          <li>unauthorized charges;</li>
-          <li>technical failures where the purchased service was not delivered; or</li>
-          <li>other circumstances where a refund is required by applicable law.</li>
-        </ul>
-        <p>Subscription cancellations generally stop future renewals and do not automatically refund amounts already paid for the current billing period.</p>
-        <p>To request a refund or billing review, contact us at <a href="mailto:ssup@sholabs.ai">ssup@sholabs.ai</a>.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">10. Refunds and Cancellations</h2>
+      <p>Because SHOAI is a digital service that may consume AI-generation, media, rendering, and other third-party resources when a job is initiated, payments for completed generations or consumed credits are generally non-refundable.</p>
+      <p>Refunds may be considered on a case-by-case basis for:</p>
+      <ul class="legal-list">
+        <li>duplicate charges;</li>
+        <li>unauthorized charges;</li>
+        <li>technical failures where the purchased service was not delivered; or</li>
+        <li>other circumstances where a refund is required by applicable law.</li>
+      </ul>
+      <p>Subscription cancellations generally stop future renewals and do not automatically refund amounts already paid for the current billing period.</p>
+      <p>To request a refund or billing review, contact us at <a href="mailto:ssup@sholabs.ai" class="link">ssup@sholabs.ai</a>.</p>
+    </section>
 
-      <section>
-        <h2>11. Service Availability</h2>
-        <p>We aim to keep SHOAI available and reliable but do not guarantee uninterrupted or error-free operation.</p>
-        <p>The service may be temporarily unavailable due to maintenance, upgrades, infrastructure issues, third-party service interruptions, security incidents, or circumstances beyond our reasonable control.</p>
-        <p>AI generation times may vary depending on demand, provider availability, job complexity, and other technical factors.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">11. Service Availability</h2>
+      <p>We aim to keep SHOAI available and reliable but do not guarantee uninterrupted or error-free operation.</p>
+      <p>The service may be temporarily unavailable due to maintenance, upgrades, infrastructure issues, third-party service interruptions, security incidents, or circumstances beyond our reasonable control.</p>
+      <p>AI generation times may vary depending on demand, provider availability, job complexity, and other technical factors.</p>
+    </section>
 
-      <section>
-        <h2>12. Third-Party Services</h2>
-        <p>SHOAI may rely on third-party providers for AI models, cloud infrastructure, payment processing, stock media, web research, voice generation, storage, analytics, and other services.</p>
-        <p>Third-party services may change, become unavailable, impose limitations, or modify their pricing or policies.</p>
-        <p>SHOAI is not responsible for failures caused solely by third-party services beyond our reasonable control.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">12. Third-Party Services</h2>
+      <p>SHOAI may rely on third-party providers for AI models, cloud infrastructure, payment processing, stock media, web research, voice generation, storage, analytics, and other services.</p>
+      <p>Third-party services may change, become unavailable, impose limitations, or modify their pricing or policies.</p>
+      <p>SHOAI is not responsible for failures caused solely by third-party services beyond our reasonable control.</p>
+    </section>
 
-      <section>
-        <h2>13. Prohibited Use</h2>
-        <p>You may not use SHOAI to:</p>
-        <ul>
-          <li>violate applicable law;</li>
-          <li>infringe intellectual property or other rights;</li>
-          <li>create fraudulent or deceptive content;</li>
-          <li>facilitate scams, impersonation, or identity theft;</li>
-          <li>distribute malware or malicious code;</li>
-          <li>attempt to bypass usage limits, authentication, or security controls;</li>
-          <li>reverse engineer or interfere with the platform;</li>
-          <li>resell access to SHOAI without authorization; or</li>
-          <li>use the platform in a manner that could reasonably harm SHOAI, its users, or third-party providers.</li>
-        </ul>
-        <p>We may suspend or terminate accounts that violate these Terms.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">13. Prohibited Use</h2>
+      <p>You may not use SHOAI to:</p>
+      <ul class="legal-list">
+        <li>violate applicable law;</li>
+        <li>infringe intellectual property or other rights;</li>
+        <li>create fraudulent or deceptive content;</li>
+        <li>facilitate scams, impersonation, or identity theft;</li>
+        <li>distribute malware or malicious code;</li>
+        <li>attempt to bypass usage limits, authentication, or security controls;</li>
+        <li>reverse engineer or interfere with the platform;</li>
+        <li>resell access to SHOAI without authorization; or</li>
+        <li>use the platform in a manner that could reasonably harm SHOAI, its users, or third-party providers.</li>
+      </ul>
+      <p>We may suspend or terminate accounts that violate these Terms.</p>
+    </section>
 
-      <section>
-        <h2>14. Intellectual Property</h2>
-        <p>The SHOAI platform, including its software, interface, branding, trademarks, logos, workflows, designs, and underlying technology, is owned by or licensed to QuantumAI OS Private Limited and is protected by applicable intellectual property laws.</p>
-        <p>Except for the rights expressly granted under these Terms, no rights in the SHOAI platform are transferred to you.</p>
-        <p><strong>SHOAI</strong> and associated branding may be trademarks or trade names of QuantumAI OS Private Limited or its affiliates.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">14. Intellectual Property</h2>
+      <p>The SHOAI platform, including its software, interface, branding, trademarks, logos, workflows, designs, and underlying technology, is owned by or licensed to QuantumAI OS Private Limited and is protected by applicable intellectual property laws.</p>
+      <p>Except for the rights expressly granted under these Terms, no rights in the SHOAI platform are transferred to you.</p>
+      <p><strong>SHOAI</strong> and associated branding may be trademarks or trade names of QuantumAI OS Private Limited or its affiliates.</p>
+    </section>
 
-      <section>
-        <h2>15. Privacy</h2>
-        <p>Our collection and use of personal information is described in our <strong>Privacy Policy</strong>.</p>
-        <p>By using SHOAI, you acknowledge that certain information must be processed to provide authentication, account management, payments, video generation, storage, customer support, security, and other platform functions.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">15. Privacy</h2>
+      <p>Our collection and use of personal information is described in our <strong>Privacy Policy</strong>.</p>
+      <p>By using SHOAI, you acknowledge that certain information must be processed to provide authentication, account management, payments, video generation, storage, customer support, security, and other platform functions.</p>
+    </section>
 
-      <section>
-        <h2>16. Account Suspension and Termination</h2>
-        <p>We may suspend or terminate your account if:</p>
-        <ul>
-          <li>you materially breach these Terms;</li>
-          <li>your use creates a security or legal risk;</li>
-          <li>you engage in fraudulent or abusive activity;</li>
-          <li>you fail to pay applicable fees; or</li>
-          <li>we are required to do so by law.</li>
-        </ul>
-        <p>You may stop using the service and cancel your subscription at any time.</p>
-        <p>Termination does not affect rights or obligations that accrued before termination.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">16. Account Suspension and Termination</h2>
+      <p>We may suspend or terminate your account if:</p>
+      <ul class="legal-list">
+        <li>you materially breach these Terms;</li>
+        <li>your use creates a security or legal risk;</li>
+        <li>you engage in fraudulent or abusive activity;</li>
+        <li>you fail to pay applicable fees; or</li>
+        <li>we are required to do so by law.</li>
+      </ul>
+      <p>You may stop using the service and cancel your subscription at any time.</p>
+      <p>Termination does not affect rights or obligations that accrued before termination.</p>
+    </section>
 
-      <section>
-        <h2>17. Disclaimer</h2>
-        <p>SHOAI is provided on an &quot;as available&quot; and &quot;as is&quot; basis to the maximum extent permitted by applicable law.</p>
-        <p>We do not guarantee that the platform or generated outputs will be:</p>
-        <ul>
-          <li>uninterrupted;</li>
-          <li>completely accurate;</li>
-          <li>error-free;</li>
-          <li>suitable for every purpose;</li>
-          <li>compatible with every platform; or</li>
-          <li>free from third-party claims.</li>
-        </ul>
-        <p>You are responsible for reviewing generated content before publication or commercial use.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">17. Disclaimer</h2>
+      <p>SHOAI is provided on an &quot;as available&quot; and &quot;as is&quot; basis to the maximum extent permitted by applicable law.</p>
+      <p>We do not guarantee that the platform or generated outputs will be:</p>
+      <ul class="legal-list">
+        <li>uninterrupted;</li>
+        <li>completely accurate;</li>
+        <li>error-free;</li>
+        <li>suitable for every purpose;</li>
+        <li>compatible with every platform; or</li>
+        <li>free from third-party claims.</li>
+      </ul>
+      <p>You are responsible for reviewing generated content before publication or commercial use.</p>
+    </section>
 
-      <section>
-        <h2>18. Limitation of Liability</h2>
-        <p>To the maximum extent permitted by applicable law, QuantumAI OS Private Limited and its directors, employees, affiliates, and service providers will not be liable for indirect, incidental, special, consequential, or punitive damages, or for loss of profits, revenue, data, business opportunities, or goodwill arising from your use of SHOAI.</p>
-        <p>To the maximum extent permitted by applicable law, our aggregate liability arising from your use of SHOAI will be limited to the amount you paid to SHOAI for the service giving rise to the claim during the applicable period preceding the event giving rise to the claim.</p>
-        <p>Nothing in these Terms excludes or limits liability that cannot legally be excluded or limited.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">18. Limitation of Liability</h2>
+      <p>To the maximum extent permitted by applicable law, QuantumAI OS Private Limited and its directors, employees, affiliates, and service providers will not be liable for indirect, incidental, special, consequential, or punitive damages, or for loss of profits, revenue, data, business opportunities, or goodwill arising from your use of SHOAI.</p>
+      <p>To the maximum extent permitted by applicable law, our aggregate liability arising from your use of SHOAI will be limited to the amount you paid to SHOAI for the service giving rise to the claim during the applicable period preceding the event giving rise to the claim.</p>
+      <p>Nothing in these Terms excludes or limits liability that cannot legally be excluded or limited.</p>
+    </section>
 
-      <section>
-        <h2>19. Indemnification</h2>
-        <p>You agree to indemnify and hold harmless QuantumAI OS Private Limited and its directors, employees, affiliates, and service providers from claims, losses, damages, liabilities, and expenses arising from:</p>
-        <ul>
-          <li>your User Content;</li>
-          <li>your violation of these Terms;</li>
-          <li>your violation of applicable law; or</li>
-          <li>your infringement of third-party rights.</li>
-        </ul>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">19. Indemnification</h2>
+      <p>You agree to indemnify and hold harmless QuantumAI OS Private Limited and its directors, employees, affiliates, and service providers from claims, losses, damages, liabilities, and expenses arising from:</p>
+      <ul class="legal-list">
+        <li>your User Content;</li>
+        <li>your violation of these Terms;</li>
+        <li>your violation of applicable law; or</li>
+        <li>your infringement of third-party rights.</li>
+      </ul>
+    </section>
 
-      <section>
-        <h2>20. Changes to These Terms</h2>
-        <p>We may update these Terms from time to time.</p>
-        <p>When material changes are made, we may provide notice through the platform, email, or other reasonable means.</p>
-        <p>Your continued use of SHOAI after the updated Terms become effective constitutes acceptance of the revised Terms.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">20. Changes to These Terms</h2>
+      <p>We may update these Terms from time to time.</p>
+      <p>When material changes are made, we may provide notice through the platform, email, or other reasonable means.</p>
+      <p>Your continued use of SHOAI after the updated Terms become effective constitutes acceptance of the revised Terms.</p>
+    </section>
 
-      <section>
-        <h2>21. Governing Law</h2>
-        <p>These Terms shall be governed by and interpreted in accordance with the laws of <strong>India</strong>.</p>
-        <p>Subject to applicable law, courts having jurisdiction over the registered office of QuantumAI OS Private Limited shall have jurisdiction over disputes arising from these Terms.</p>
-      </section>
+    <section class="legal-sec">
+      <h2 class="h2">21. Governing Law</h2>
+      <p>These Terms shall be governed by and interpreted in accordance with the laws of <strong>India</strong>.</p>
+      <p>Subject to applicable law, courts having jurisdiction over the registered office of QuantumAI OS Private Limited shall have jurisdiction over disputes arising from these Terms.</p>
+    </section>
 
-      <section>
-        <h2>22. Contact</h2>
-        <p>For questions regarding these Terms, billing, refunds, or the SHOAI platform, contact:</p>
-        <div class="box">
-          <p><strong>QuantumAI OS Private Limited</strong></p>
-          <p>Email: <a href="mailto:ssup@sholabs.ai">ssup@sholabs.ai</a></p>
+    <section class="legal-sec">
+      <h2 class="h2">22. Contact</h2>
+      <p>For questions regarding these Terms, billing, refunds, or the SHOAI platform, contact:</p>
+      <div class="card-panel">
+        <p><strong style="color:var(--fg)">QuantumAI OS Private Limited</strong></p>
+        <p style="color:var(--muted);margin-top:4px">Email: <a href="mailto:ssup@sholabs.ai" class="link">ssup@sholabs.ai</a></p>
+      </div>
+    </section>
+
+    <div style="margin-top: 48px; text-align: center;">
+      <a href="/landing.html" class="back-btn">&larr; Back to Landing Page</a>
+    </div>
+  </main>
+
+  <!-- ═══ FOOTER ═══ -->
+  <footer class="ftr">
+    <div class="wrap ftr-grid">
+      <div>
+        <div class="logo" style="margin-bottom:12px">
+          <span class="logo-bars" aria-hidden="true">
+            <i style="background:var(--b-white)"></i><i style="background:var(--b-yellow)"></i><i style="background:var(--b-cyan)"></i><i style="background:var(--b-green)"></i><i style="background:var(--b-magenta)"></i><i style="background:var(--b-red)"></i><i style="background:var(--b-blue)"></i>
+          </span>
+          <span class="logo-txt">Sho<span style="color:var(--wa)">AI</span></span>
         </div>
-      </section>
-    </main>
+        <p style="max-width:38ch;margin-bottom:14px;color:var(--muted);font-size:14px">An automated short form video production pipeline: research, scene planning, licensed footage, AI voiceover, subtitles and render.</p>
+      </div>
+      <div>
+        <h4>Studio</h4>
+        <ul>
+          <li><a href="/studio">Dashboard</a></li>
+          <li><a href="/generate">New video</a></li>
+          <li><a href="/projects">Projects</a></li>
+          <li><a href="/settings">Settings</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="/terms.html">Terms &amp; Conditions</a></li>
+          <li><a href="/landing.html#faq">FAQ</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="wrap ftr-base">
+      <span>© 2026 QuantumAI OS Private Limited. All rights reserved.</span>
+      <span>SHOAI by QuantumAI OS Pvt. Ltd.</span>
+    </div>
+  </footer>
 
-    <footer>
-      <p><strong>SHOAI by QuantumAI OS Pvt. Ltd.</strong></p>
-      <p>&copy; 2026 QuantumAI OS Private Limited. All rights reserved.</p>
-      <div><a href="/landing.html" class="back">&larr; Back to Landing Page</a></div>
-    </footer>
-  </div>
 </body>
 </html>
