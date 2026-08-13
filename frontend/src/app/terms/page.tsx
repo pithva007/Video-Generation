@@ -22,7 +22,7 @@ export default function TermsPage() {
 
           <p className="text-[16px] leading-relaxed text-text-secondary max-w-[72ch]">
             These Terms &amp; Conditions (&quot;Terms&quot;) govern your access to and use of{" "}
-            <strong className="text-text-primary font-semibold">SHOAI</strong>, an AI-powered video production platform operated by{" "}
+            <strong className="text-text-primary font-semibold">SHOAI</strong>, an AI powered video production platform operated by{" "}
             <strong className="text-text-primary font-semibold">QuantumAI OS Private Limited</strong> (&quot;SHOAI&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;).
           </p>
 
@@ -39,10 +39,10 @@ export default function TermsPage() {
               1. About SHOAI
             </h2>
             <p className="text-text-primary/90">
-              SHOAI is a software platform that helps users create short-form videos from titles, scripts, prompts, and other user-provided materials.
+              SHOAI is a software platform that helps users create short form videos from titles, scripts, prompts, and other user provided materials.
             </p>
             <p className="text-text-primary/90">
-              Depending on the selected format and mode, SHOAI may use automated research, licensed stock footage, AI-generated visuals, AI-generated voiceovers, music, subtitles, and automated video rendering.
+              Depending on the selected format and mode, SHOAI may use automated research, licensed stock footage, AI generated visuals, AI generated voiceovers, music, subtitles, and automated video rendering.
             </p>
             <p className="text-text-primary/90">
               SHOAI is intended to assist with video production and does not guarantee that every generated video will meet a user&apos;s specific creative, factual, commercial, or technical expectations.
@@ -84,26 +84,26 @@ export default function TermsPage() {
               <li>impersonates another person without appropriate authorization;</li>
               <li>contains malicious code or attempts to compromise the platform;</li>
               <li>violates applicable laws or regulations; or</li>
-              <li>violates the terms or policies of third-party platforms or services.</li>
+              <li>violates the terms or policies of third party platforms or services.</li>
             </ul>
           </section>
 
           {/* Section 4 */}
           <section className="space-y-3">
             <h2 className="font-display text-[clamp(22px,4vw,32px)] font-extrabold uppercase tracking-tight text-text-primary border-b border-border pb-2">
-              4. AI-Generated Content
+              4. AI Generated Content
             </h2>
             <p className="text-text-primary/90">
               SHOAI uses artificial intelligence and automated systems to generate and assemble video content.
             </p>
             <p className="text-text-primary/90">
-              AI-generated content may contain inaccuracies, inconsistencies, unexpected visual or audio results, factual errors, or other imperfections.
+              AI generated content may contain inaccuracies, inconsistencies, unexpected visual or audio results, factual errors, or other imperfections.
             </p>
             <p className="text-text-primary/90">
               You are responsible for reviewing your generated video before publishing, distributing, advertising, or otherwise using it.
             </p>
             <p className="text-text-primary/90">
-              SHOAI does not guarantee that AI-generated content will be unique, error-free, suitable for a particular purpose, or free from similarity to content generated for other users.
+              SHOAI does not guarantee that AI generated content will be unique, error free, suitable for a particular purpose, or free from similarity to content generated for other users.
             </p>
           </section>
 
@@ -113,32 +113,32 @@ export default function TermsPage() {
               5. Research and Information
             </h2>
             <p className="text-text-primary/90">
-              Certain SHOAI workflows may use automated web research or third-party information sources to assist with scene planning and content creation.
+              Certain SHOAI workflows may use automated web research or third party information sources to assist with scene planning and content creation.
             </p>
             <p className="text-text-primary/90">
               Information obtained through automated research may be incomplete, outdated, inaccurate, or incorrectly interpreted.
             </p>
             <p className="text-text-primary/90">
-              SHOAI does not guarantee the accuracy or completeness of research-derived information. You are responsible for independently verifying material facts before using generated content for commercial, educational, legal, financial, medical, or other consequential purposes.
+              SHOAI does not guarantee the accuracy or completeness of research derived information. You are responsible for independently verifying material facts before using generated content for commercial, educational, legal, financial, medical, or other consequential purposes.
             </p>
           </section>
 
           {/* Section 6 */}
           <section className="space-y-3">
             <h2 className="font-display text-[clamp(22px,4vw,32px)] font-extrabold uppercase tracking-tight text-text-primary border-b border-border pb-2">
-              6. Stock Footage and Third-Party Assets
+              6. Stock Footage and Third Party Assets
             </h2>
             <p className="text-text-primary/90">
               SHOAI may use footage, images, music, fonts, voice technology, AI models, APIs, and other assets provided by third parties.
             </p>
             <p className="text-text-primary/90">
-              Stock footage and other third-party assets are subject to the applicable licenses and terms of the respective providers.
+              Stock footage and other third party assets are subject to the applicable licenses and terms of the respective providers.
             </p>
             <p className="text-text-primary/90">
-              Where SHOAI provides licensed stock footage, the applicable third-party license governs the permitted use of that particular asset.
+              Where SHOAI provides licensed stock footage, the applicable third party license governs the permitted use of that particular asset.
             </p>
             <p className="text-text-primary/90">
-              You must not represent third-party assets as being exclusively owned by you where the applicable license does not permit such use.
+              You must not represent third party assets as being exclusively owned by you where the applicable license does not permit such use.
             </p>
           </section>
 
@@ -151,10 +151,10 @@ export default function TermsPage() {
               You retain your rights in the original User Content that you submit to SHOAI.
             </p>
             <p className="text-text-primary/90">
-              Subject to these Terms, payment of applicable fees, and any third-party rights or licenses applicable to individual assets, you may use videos generated through your account for your permitted personal or commercial purposes.
+              Subject to these Terms, payment of applicable fees, and any third party rights or licenses applicable to individual assets, you may use videos generated through your account for your permitted personal or commercial purposes.
             </p>
             <p className="text-text-primary/90">
-              Certain elements incorporated into a generated video may be subject to third-party licenses, and those rights do not transfer to you merely because they appear in your generated video.
+              Certain elements incorporated into a generated video may be subject to third party licenses, and those rights do not transfer to you merely because they appear in your generated video.
             </p>
             <p className="text-text-primary/90">SHOAI does not claim ownership of your original User Content.</p>
             <p className="text-text-primary/90">
@@ -171,12 +171,12 @@ export default function TermsPage() {
             <ul className="list-disc list-inside space-y-1.5 pl-2 text-text-secondary">
               <li>these Terms;</li>
               <li>the applicable subscription or usage plan;</li>
-              <li>third-party asset licenses;</li>
+              <li>third party asset licenses;</li>
               <li>applicable laws; and</li>
               <li>the policies of platforms on which the content is published.</li>
             </ul>
             <p className="text-text-primary/90">
-              You are responsible for obtaining any additional permissions required for commercial use of people, brands, trademarks, products, locations, music, or other third-party material included in your content.
+              You are responsible for obtaining any additional permissions required for commercial use of people, brands, trademarks, products, locations, music, or other third party material included in your content.
             </p>
           </section>
 
@@ -209,9 +209,9 @@ export default function TermsPage() {
               10. Refunds and Cancellations
             </h2>
             <p className="text-text-primary/90">
-              Because SHOAI is a digital service that may consume AI-generation, media, rendering, and other third-party resources when a job is initiated, payments for completed generations or consumed credits are generally non-refundable.
+              Because SHOAI is a digital service that may consume AI generation, media, rendering, and other third party resources when a job is initiated, payments for completed generations or consumed credits are generally non refundable.
             </p>
-            <p className="text-text-primary/90">Refunds may be considered on a case-by-case basis for:</p>
+            <p className="text-text-primary/90">Refunds may be considered on a case by case basis for:</p>
             <ul className="list-disc list-inside space-y-1.5 pl-2 text-text-secondary">
               <li>duplicate charges;</li>
               <li>unauthorized charges;</li>
@@ -235,10 +235,10 @@ export default function TermsPage() {
               11. Service Availability
             </h2>
             <p className="text-text-primary/90">
-              We aim to keep SHOAI available and reliable but do not guarantee uninterrupted or error-free operation.
+              We aim to keep SHOAI available and reliable but do not guarantee uninterrupted or error free operation.
             </p>
             <p className="text-text-primary/90">
-              The service may be temporarily unavailable due to maintenance, upgrades, infrastructure issues, third-party service interruptions, security incidents, or circumstances beyond our reasonable control.
+              The service may be temporarily unavailable due to maintenance, upgrades, infrastructure issues, third party service interruptions, security incidents, or circumstances beyond our reasonable control.
             </p>
             <p className="text-text-primary/90">
               AI generation times may vary depending on demand, provider availability, job complexity, and other technical factors.
@@ -248,16 +248,16 @@ export default function TermsPage() {
           {/* Section 12 */}
           <section className="space-y-3">
             <h2 className="font-display text-[clamp(22px,4vw,32px)] font-extrabold uppercase tracking-tight text-text-primary border-b border-border pb-2">
-              12. Third-Party Services
+              12. Third Party Services
             </h2>
             <p className="text-text-primary/90">
-              SHOAI may rely on third-party providers for AI models, cloud infrastructure, payment processing, stock media, web research, voice generation, storage, analytics, and other services.
+              SHOAI may rely on third party providers for AI models, cloud infrastructure, payment processing, stock media, web research, voice generation, storage, analytics, and other services.
             </p>
             <p className="text-text-primary/90">
-              Third-party services may change, become unavailable, impose limitations, or modify their pricing or policies.
+              Third party services may change, become unavailable, impose limitations, or modify their pricing or policies.
             </p>
             <p className="text-text-primary/90">
-              SHOAI is not responsible for failures caused solely by third-party services beyond our reasonable control.
+              SHOAI is not responsible for failures caused solely by third party services beyond our reasonable control.
             </p>
           </section>
 
@@ -276,7 +276,7 @@ export default function TermsPage() {
               <li>attempt to bypass usage limits, authentication, or security controls;</li>
               <li>reverse engineer or interfere with the platform;</li>
               <li>resell access to SHOAI without authorization; or</li>
-              <li>use the platform in a manner that could reasonably harm SHOAI, its users, or third-party providers.</li>
+              <li>use the platform in a manner that could reasonably harm SHOAI, its users, or third party providers.</li>
             </ul>
             <p className="text-text-primary/90">We may suspend or terminate accounts that violate these Terms.</p>
           </section>
@@ -339,10 +339,10 @@ export default function TermsPage() {
             <ul className="list-disc list-inside space-y-1.5 pl-2 text-text-secondary">
               <li>uninterrupted;</li>
               <li>completely accurate;</li>
-              <li>error-free;</li>
+              <li>error free;</li>
               <li>suitable for every purpose;</li>
               <li>compatible with every platform; or</li>
-              <li>free from third-party claims.</li>
+              <li>free from third party claims.</li>
             </ul>
             <p className="text-text-primary/90">You are responsible for reviewing generated content before publication or commercial use.</p>
           </section>
@@ -373,7 +373,7 @@ export default function TermsPage() {
               <li>your User Content;</li>
               <li>your violation of these Terms;</li>
               <li>your violation of applicable law; or</li>
-              <li>your infringement of third-party rights.</li>
+              <li>your infringement of third party rights.</li>
             </ul>
           </section>
 

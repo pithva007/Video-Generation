@@ -2,15 +2,15 @@
 
 **Last Updated: August 13, 2026**
 
-These Terms & Conditions ("Terms") govern your access to and use of **SHOAI**, an AI-powered video production platform operated by **QuantumAI OS Private Limited** ("SHOAI", "we", "us", or "our").
+These Terms & Conditions ("Terms") govern your access to and use of **SHOAI**, an AI powered video production platform operated by **QuantumAI OS Private Limited** ("SHOAI", "we", "us", or "our").
 
 By creating an account, accessing the platform, purchasing a subscription, credits, or any other paid service, you agree to these Terms. If you do not agree, please do not use SHOAI.
 
 ## 1. About SHOAI
 
-SHOAI is a software platform that helps users create short-form videos from titles, scripts, prompts, and other user-provided materials.
+SHOAI is a software platform that helps users create short form videos from titles, scripts, prompts, and other user provided materials.
 
-Depending on the selected format and mode, SHOAI may use automated research, licensed stock footage, AI-generated visuals, AI-generated voiceovers, music, subtitles, and automated video rendering.
+Depending on the selected format and mode, SHOAI may use automated research, licensed stock footage, AI generated visuals, AI generated voiceovers, music, subtitles, and automated video rendering.
 
 SHOAI is intended to assist with video production and does not guarantee that every generated video will meet a user's specific creative, factual, commercial, or technical expectations.
 
@@ -37,43 +37,43 @@ You must not upload or provide content that:
 * impersonates another person without appropriate authorization;
 * contains malicious code or attempts to compromise the platform;
 * violates applicable laws or regulations; or
-* violates the terms or policies of third-party platforms or services.
+* violates the terms or policies of third party platforms or services.
 
-## 4. AI-Generated Content
+## 4. AI Generated Content
 
 SHOAI uses artificial intelligence and automated systems to generate and assemble video content.
 
-AI-generated content may contain inaccuracies, inconsistencies, unexpected visual or audio results, factual errors, or other imperfections.
+AI generated content may contain inaccuracies, inconsistencies, unexpected visual or audio results, factual errors, or other imperfections.
 
 You are responsible for reviewing your generated video before publishing, distributing, advertising, or otherwise using it.
 
-SHOAI does not guarantee that AI-generated content will be unique, error-free, suitable for a particular purpose, or free from similarity to content generated for other users.
+SHOAI does not guarantee that AI generated content will be unique, error free, suitable for a particular purpose, or free from similarity to content generated for other users.
 
 ## 5. Research and Information
 
-Certain SHOAI workflows may use automated web research or third-party information sources to assist with scene planning and content creation.
+Certain SHOAI workflows may use automated web research or third party information sources to assist with scene planning and content creation.
 
 Information obtained through automated research may be incomplete, outdated, inaccurate, or incorrectly interpreted.
 
-SHOAI does not guarantee the accuracy or completeness of research-derived information. You are responsible for independently verifying material facts before using generated content for commercial, educational, legal, financial, medical, or other consequential purposes.
+SHOAI does not guarantee the accuracy or completeness of research derived information. You are responsible for independently verifying material facts before using generated content for commercial, educational, legal, financial, medical, or other consequential purposes.
 
-## 6. Stock Footage and Third-Party Assets
+## 6. Stock Footage and Third Party Assets
 
 SHOAI may use footage, images, music, fonts, voice technology, AI models, APIs, and other assets provided by third parties.
 
-Stock footage and other third-party assets are subject to the applicable licenses and terms of the respective providers.
+Stock footage and other third party assets are subject to the applicable licenses and terms of the respective providers.
 
-Where SHOAI provides licensed stock footage, the applicable third-party license governs the permitted use of that particular asset.
+Where SHOAI provides licensed stock footage, the applicable third party license governs the permitted use of that particular asset.
 
-You must not represent third-party assets as being exclusively owned by you where the applicable license does not permit such use.
+You must not represent third party assets as being exclusively owned by you where the applicable license does not permit such use.
 
 ## 7. Ownership of User Content and Output
 
 You retain your rights in the original User Content that you submit to SHOAI.
 
-Subject to these Terms, payment of applicable fees, and any third-party rights or licenses applicable to individual assets, you may use videos generated through your account for your permitted personal or commercial purposes.
+Subject to these Terms, payment of applicable fees, and any third party rights or licenses applicable to individual assets, you may use videos generated through your account for your permitted personal or commercial purposes.
 
-Certain elements incorporated into a generated video may be subject to third-party licenses, and those rights do not transfer to you merely because they appear in your generated video.
+Certain elements incorporated into a generated video may be subject to third party licenses, and those rights do not transfer to you merely because they appear in your generated video.
 
 SHOAI does not claim ownership of your original User Content.
 
@@ -85,11 +85,11 @@ Paid users may use eligible generated outputs for commercial purposes, subject t
 
 * these Terms;
 * the applicable subscription or usage plan;
-* third-party asset licenses;
+* third party asset licenses;
 * applicable laws; and
 * the policies of platforms on which the content is published.
 
-You are responsible for obtaining any additional permissions required for commercial use of people, brands, trademarks, products, locations, music, or other third-party material included in your content.
+You are responsible for obtaining any additional permissions required for commercial use of people, brands, trademarks, products, locations, music, or other third party material included in your content.
 
 ## 9. Payments, Subscriptions and Credits
 
@@ -107,9 +107,9 @@ We may change pricing for future purchases or renewal periods by providing reaso
 
 ## 10. Refunds and Cancellations
 
-Because SHOAI is a digital service that may consume AI-generation, media, rendering, and other third-party resources when a job is initiated, payments for completed generations or consumed credits are generally non-refundable.
+Because SHOAI is a digital service that may consume AI generation, media, rendering, and other third party resources when a job is initiated, payments for completed generations or consumed credits are generally non refundable.
 
-Refunds may be considered on a case-by-case basis for:
+Refunds may be considered on a case by case basis for:
 
 * duplicate charges;
 * unauthorized charges;
@@ -122,19 +122,19 @@ To request a refund or billing review, contact us at **[ssup@sholabs.ai](mailto:
 
 ## 11. Service Availability
 
-We aim to keep SHOAI available and reliable but do not guarantee uninterrupted or error-free operation.
+We aim to keep SHOAI available and reliable but do not guarantee uninterrupted or error free operation.
 
-The service may be temporarily unavailable due to maintenance, upgrades, infrastructure issues, third-party service interruptions, security incidents, or circumstances beyond our reasonable control.
+The service may be temporarily unavailable due to maintenance, upgrades, infrastructure issues, third party service interruptions, security incidents, or circumstances beyond our reasonable control.
 
 AI generation times may vary depending on demand, provider availability, job complexity, and other technical factors.
 
-## 12. Third-Party Services
+## 12. Third Party Services
 
-SHOAI may rely on third-party providers for AI models, cloud infrastructure, payment processing, stock media, web research, voice generation, storage, analytics, and other services.
+SHOAI may rely on third party providers for AI models, cloud infrastructure, payment processing, stock media, web research, voice generation, storage, analytics, and other services.
 
-Third-party services may change, become unavailable, impose limitations, or modify their pricing or policies.
+Third party services may change, become unavailable, impose limitations, or modify their pricing or policies.
 
-SHOAI is not responsible for failures caused solely by third-party services beyond our reasonable control.
+SHOAI is not responsible for failures caused solely by third party services beyond our reasonable control.
 
 ## 13. Prohibited Use
 
@@ -148,7 +148,7 @@ You may not use SHOAI to:
 * attempt to bypass usage limits, authentication, or security controls;
 * reverse engineer or interfere with the platform;
 * resell access to SHOAI without authorization; or
-* use the platform in a manner that could reasonably harm SHOAI, its users, or third-party providers.
+* use the platform in a manner that could reasonably harm SHOAI, its users, or third party providers.
 
 We may suspend or terminate accounts that violate these Terms.
 
@@ -188,10 +188,10 @@ We do not guarantee that the platform or generated outputs will be:
 
 * uninterrupted;
 * completely accurate;
-* error-free;
+* error free;
 * suitable for every purpose;
 * compatible with every platform; or
-* free from third-party claims.
+* free from third party claims.
 
 You are responsible for reviewing generated content before publication or commercial use.
 
@@ -210,7 +210,7 @@ You agree to indemnify and hold harmless QuantumAI OS Private Limited and its di
 * your User Content;
 * your violation of these Terms;
 * your violation of applicable law; or
-* your infringement of third-party rights.
+* your infringement of third party rights.
 
 ## 20. Changes to These Terms
 
