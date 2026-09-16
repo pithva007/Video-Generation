@@ -4,6 +4,7 @@ import json
 import logging
 from decimal import Decimal
 from datetime import datetime, timezone, timedelta
+from pathlib import Path
 from typing import List, Tuple, Dict, Any, Optional
 from sqlalchemy.orm import Session
 from backend.app.core.config import settings
@@ -20,15 +21,11 @@ logger = logging.getLogger(__name__)
 
 def get_prompt_templates(section: str) -> Tuple[str, str]:
     """Loads prompt templates from prompts/research_prompt.md."""
-    import os
-    # Try local workspace path first
-    path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../prompts/research_prompt.md"))
-    if not os.path.exists(path):
-        # Fallback to standard path
-        path = "/Users/khushpithva/Documents/Projects/Video-Generation/prompts/research_prompt.md"
-        
-    with open(path, "r") as f:
-        content = f.read()
+    path = Path(__file__).resolve().parents[3] / "prompts" / "research_prompt.md"
+    if not path.is_file():
+        raise FileNotFoundError(f"Research prompt template is missing: {path}")
+
+    content = path.read_text(encoding="utf-8")
     
     parts = content.split("## ")
     for part in parts:

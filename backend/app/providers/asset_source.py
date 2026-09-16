@@ -55,18 +55,8 @@ class PexelsAssetSourceProvider(AssetSourceProvider):
     async def _search_keyword_photos(self, client: httpx.AsyncClient, keyword: str, limit: int, orientation: str = "") -> List[AssetSourceItem]:
         """Queries Pexels photo search endpoint."""
         if not self.api_key:
-            logger.warning("Pexels API Key missing. Returning mock image asset.")
-            return [
-                AssetSourceItem(
-                    title=f"Mock Stock Photo for {keyword}",
-                    url="https://images.pexels.com/photos/1263349/pexels-photo-1263349.jpeg",
-                    asset_type="image",
-                    source_url="https://images.pexels.com/photos/1263349/pexels-photo-1263349.jpeg",
-                    license_status="licensed",
-                    width=1920,
-                    height=1080
-                )
-            ]
+            logger.info("Pexels API key is not configured; skipping stock photo search.")
+            return []
 
         headers = {"Authorization": self.api_key}
         params = {"query": keyword, "per_page": limit}
@@ -102,18 +92,8 @@ class PexelsAssetSourceProvider(AssetSourceProvider):
     async def _search_keyword_videos(self, client: httpx.AsyncClient, keyword: str, limit: int, orientation: str = "") -> List[AssetSourceItem]:
         """Queries Pexels video search endpoint."""
         if not self.api_key:
-            logger.warning("Pexels API Key missing. Returning mock video asset.")
-            return [
-                AssetSourceItem(
-                    title=f"Mock Stock Video for {keyword}",
-                    url="https://player.vimeo.com/external/371433846.sd.mp4",
-                    asset_type="video_clip",
-                    source_url="https://player.vimeo.com/external/371433846.sd.mp4",
-                    license_status="licensed",
-                    width=1920,
-                    height=1080
-                )
-            ]
+            logger.info("Pexels API key is not configured; skipping stock video search.")
+            return []
 
         headers = {"Authorization": self.api_key}
         params = {"query": keyword, "per_page": limit}

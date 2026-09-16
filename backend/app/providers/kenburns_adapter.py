@@ -40,6 +40,11 @@ class KenBurnsAdapter(VideoGenerator):
         indices can never collide. Falls back to a prompt hash only when no
         scene_index is supplied (legacy callers)."""
         basis = request.seed if request.seed and request.seed >= 0 else 0
+        if request.variation_key:
+            # Campaigns share an IdentityKit seed to preserve the character;
+            # add only a motion offset so separate variations do not replay
+            # the exact same pan/zoom sequence.
+            basis += zlib.crc32(request.variation_key.encode("utf-8"))
         if request.scene_index is not None:
             basis += int(request.scene_index)
         else:

@@ -75,6 +75,10 @@ class Settings(BaseSettings):
     # scene goes through AI video generation instead. Default off (stock is
     # cheaper/faster in production); flip on only to validate an AI provider path.
     FORCE_AI_VIDEO_GENERATION: bool = False
+    # AI-generated visuals are the product default. Licensed stock can be
+    # enabled deliberately for campaigns that provide enough distinct clips;
+    # it must not silently suppress the configured image/video providers.
+    STOCK_ASSETS_ENABLED: bool = False
 
     # Cost Calculation Token Rates (per 1k tokens)
     LLM_PROMPT_TOKEN_RATE: float = 0.015  # e.g., $0.015/1k tokens

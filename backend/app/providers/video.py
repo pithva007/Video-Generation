@@ -12,6 +12,7 @@ class VideoGenerationRequest(BaseModel):
     storage_path: Optional[str] = None
     image_url: Optional[str] = None  # source frame for image-to-video / Ken Burns lanes
     scene_index: Optional[int] = None  # position in the timeline; lets motion adapters vary per scene
+    variation_key: Optional[str] = None  # stable project/campaign variation identity for motion diversity
 
 class VideoGenerationResponse(BaseModel):
     video_url: str  # S3 URL of the generated video segment

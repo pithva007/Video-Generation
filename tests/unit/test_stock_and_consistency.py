@@ -54,12 +54,10 @@ def _pexels_video_payload():
 
 
 @pytest.mark.asyncio
-async def test_pexels_without_key_returns_mock_assets():
+async def test_pexels_without_key_skips_stock_assets():
     provider = PexelsAssetSourceProvider(api_key="")
     res = await provider.find_assets(AssetSourceRequest(keywords=["bees"]))
-    types = sorted(a.asset_type for a in res.assets)
-    assert types == ["image", "video_clip"]
-    assert all(a.license_status == "licensed" for a in res.assets)
+    assert res.assets == []
 
 
 @pytest.mark.asyncio

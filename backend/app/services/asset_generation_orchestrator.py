@@ -60,9 +60,9 @@ class AssetGenerationOrchestrator:
         project = project_repository.get(self.db, job.project_id)
 
         # 1. Check for stock assets (stock_licensed confirmed). Scene-linked
-        # artifacts win; otherwise draw from the job-wide pool. Rotate by
-        # scene_index (preferring moving footage over stills) so each scene
-        # gets distinct visuals instead of every scene reusing the first row.
+        # artifacts win. Job-wide assets are only used once each, then the
+        # remaining scenes use the AI lane. Cycling a small stock pool made a
+        # six-scene video visibly repeat the same footage.
         scene_stock = self.db.query(ResearchArtifact).filter(
             ResearchArtifact.job_id == job.id,
             ResearchArtifact.scene_id == scene.id,
@@ -77,12 +77,16 @@ class AssetGenerationOrchestrator:
         ).order_by(ResearchArtifact.created_at).all()
 
         stock_artifact = None
-        if job_stock:
+        if scene_stock:
+            stock_artifact = scene_stock[0]
+        elif job_stock:
             videos = [a for a in job_stock if a.artifact_type.value == "video_clip"]
             pool = videos or job_stock
-            stock_artifact = pool[(scene.scene_index or 0) % len(pool)]
+            stock_index = scene.scene_index or 0
+            if stock_index < len(pool):
+                stock_artifact = pool[stock_index]
 
-        if stock_artifact and not settings.FORCE_AI_VIDEO_GENERATION:
+        if stock_artifact and settings.STOCK_ASSETS_ENABLED and not settings.FORCE_AI_VIDEO_GENERATION:
             logger.info(f"Scene {scene_id} visual: found stock asset. Skipping AI generation.")
             asset = GeneratedAsset(
                 job_id=job.id,
@@ -233,7 +237,8 @@ class AssetGenerationOrchestrator:
                     seed=seed,
                     image_url=(generated_image or None),
                     storage_path=video_path,
-                    scene_index=scene.scene_index
+                    scene_index=scene.scene_index,
+                    variation_key=str(project.id),
                 ))
 
                 # Log cost
