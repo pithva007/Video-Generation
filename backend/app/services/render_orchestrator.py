@@ -8,7 +8,7 @@ from typing import List, Tuple, Dict, Any, Optional
 from uuid import UUID
 from sqlalchemy.orm import Session
 from backend.app.core.config import settings
-from backend.app.exceptions.custom_exceptions import ExternalServiceError, NotFoundError, RenderError
+from backend.app.exceptions.custom_exceptions import AdapterUnavailableError, ExternalServiceError, NotFoundError, RenderError
 from backend.app.models.job import Job, JobStatus
 from backend.app.models.project import Project, Scene, GeneratedAsset, CostLedger, CostStage, AssetType, AssetStatus
 from backend.app.services.job_state_machine import JobStateMachine
@@ -165,6 +165,7 @@ class RenderOrchestrator:
             # Step A: Process scene-by-scene visual + audio mixing
             scene_mixed_paths = []
             scene_word_specs = []  # (narration_text, voice_duration, scene_duration, tts_word_timestamps)
+            has_precise_alignment = []
             timeline_offset = 0.0
 
             for idx, scene in enumerate(scenes):
@@ -222,9 +223,27 @@ class RenderOrchestrator:
                 # Mix voiceover onto scaled scene video clip
                 self.composer.mix_voiceover_on_video(local_fitted, local_voice, local_mixed)
                 scene_mixed_paths.append(local_mixed)
+
+                timestamps = voice_asset.word_timestamps
+                is_precisely_aligned = voice_asset.generator_name == "elevenlabs" and bool(timestamps)
+                if not is_precisely_aligned and settings.CAPTION_ALIGNMENT_PROVIDER == "elevenlabs":
+                    try:
+                        aligned = await whisper.force_align_audio(local_voice, scene.narration_text or "")
+                        if aligned:
+                            timestamps = [word.model_dump() for word in aligned]
+                            is_precisely_aligned = True
+                    except (AdapterUnavailableError, ExternalServiceError) as alignment_exc:
+                        logger.warning(
+                            "Caption alignment unavailable for scene %s: %s. "
+                            "Using readable non-animated captions.",
+                            scene.scene_index,
+                            alignment_exc,
+                        )
+
                 scene_word_specs.append(
-                    (scene.narration_text or "", voice_duration, scene_duration, voice_asset.word_timestamps)
+                    (scene.narration_text or "", voice_duration, scene_duration, timestamps)
                 )
+                has_precise_alignment.append(is_precisely_aligned)
                 timeline_offset += scene_duration
 
             # Step B: Concatenate scene clips — crossfade transitions when
@@ -286,7 +305,7 @@ class RenderOrchestrator:
                 scene_id=None,
                 asset_type=AssetType.SUBTITLE_FILE,
                 generator_name="whisper",
-                storage_path=srt_url,
+                storage_path=sub_storage_path,
                 generation_cost=Decimal("0.0000"),
                 status=AssetStatus.GENERATED
             )
@@ -299,7 +318,7 @@ class RenderOrchestrator:
             # kill a render.
             final_mp4_path = os.path.join(temp_dir, "final.mp4")
             ass_burned = False
-            if settings.CAPTIONS_ENABLED and settings.CAPTION_STYLE in ("pop", "karaoke") and global_word_timestamps:
+            if settings.CAPTIONS_ENABLED and settings.CAPTION_STYLE in ("pop", "karaoke") and global_word_timestamps and all(has_precise_alignment):
                 try:
                     from backend.app.providers.storage import store_bytes
                     from backend.app.services.caption_builder import build_ass_captions
@@ -327,7 +346,7 @@ class RenderOrchestrator:
                         scene_id=None,
                         asset_type=AssetType.SUBTITLE_FILE,
                         generator_name=f"caption_builder_{settings.CAPTION_STYLE}",
-                        storage_path=ass_url,
+                        storage_path=f"{settings.ENVIRONMENT}/{clean_job_id}/output/captions.ass",
                         generation_cost=Decimal("0.0000"),
                         status=AssetStatus.GENERATED
                     ))
@@ -345,6 +364,11 @@ class RenderOrchestrator:
                         f"Animated caption burn failed for job {clean_job_id}: {caption_exc}. "
                         "Falling back to SRT lower-thirds."
                     )
+            elif settings.CAPTIONS_ENABLED and settings.CAPTION_STYLE in ("pop", "karaoke"):
+                logger.info(
+                    "Skipping animated captions for job %s because at least one scene has no real word alignment.",
+                    clean_job_id,
+                )
             if not ass_burned:
                 self.composer.burn_subtitles_and_encode(
                     video_path=final_mixed_path,
@@ -367,7 +391,7 @@ class RenderOrchestrator:
                 scene_id=None,
                 asset_type=AssetType.VIDEO_CLIP,
                 generator_name="ffmpeg",
-                storage_path=uploaded_mp4_url,
+                storage_path=final_storage_path,
                 generation_cost=Decimal("0.0000"),
                 status=AssetStatus.GENERATED
             )

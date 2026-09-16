@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Job } from "../../types/api";
 import { api } from "../../lib/api-client";
 import { Play, Download, AlertTriangle, RefreshCw, FileText, Loader2 } from "lucide-react";
@@ -14,15 +14,34 @@ export function OutputPanel({ job }: OutputPanelProps) {
   const router = useRouter();
   const [isRetrying, setIsRetrying] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
+  const [output, setOutput] = useState<{
+    video_url: string;
+    subtitle_url?: string | null;
+  } | null>(null);
+  const [outputError, setOutputError] = useState<string | null>(null);
 
-  // Construct local stream/download URLs; keys are prefixed with the
-  // backend's ENVIRONMENT segment (see render_orchestrator storage paths)
-  const storageEnv = process.env.NEXT_PUBLIC_STORAGE_ENV || "development";
-  const videoStorageKey = `${storageEnv}/${job.id}/output/final.mp4`;
-  const srtStorageKey = `${storageEnv}/${job.id}/output/subtitles.srt`;
-  
-  const videoUrl = `/api/video?path=${encodeURIComponent(videoStorageKey)}`;
-  const srtUrl = `/api/video?path=${encodeURIComponent(srtStorageKey)}`;
+  useEffect(() => {
+    let active = true;
+    if (job.status !== "completed") {
+      setOutput(null);
+      setOutputError(null);
+      return () => {
+        active = false;
+      };
+    }
+
+    api.jobs.getOutput(job.id)
+      .then((result) => {
+        if (active) setOutput(result);
+      })
+      .catch((error: Error) => {
+        if (active) setOutputError(error.message || "Could not load the rendered output.");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [job.id, job.status]);
 
   const handleTryAgain = async () => {
     setIsRetrying(true);
@@ -88,6 +107,17 @@ export function OutputPanel({ job }: OutputPanelProps) {
   }
 
   // 3. Completed state: HTML5 video player + downloads
+  if (!output) {
+    return (
+      <div className="rounded-card border border-border bg-surface p-6 text-center">
+        <Loader2 className="mx-auto h-6 w-6 animate-spin text-accent" />
+        <p className="mt-3 text-sm text-text-secondary">
+          {outputError || "Preparing your secure video link..."}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="rounded-card border border-border bg-surface p-6 space-y-6">
       <h3 className="eyebrow border-b border-border pb-3">Render Result</h3>
@@ -95,18 +125,20 @@ export function OutputPanel({ job }: OutputPanelProps) {
       {/* Video Player */}
       <div className="relative rounded overflow-hidden bg-black aspect-video border border-border/50">
         <video 
-          src={videoUrl}
+          src={output.video_url}
           controls
           className="w-full h-full object-contain"
           preload="metadata"
         >
-          <track 
-            kind="subtitles" 
-            src={srtUrl} 
-            srcLang="en" 
-            label="English subtitles" 
-            default 
-          />
+          {output.subtitle_url && (
+            <track 
+              kind="subtitles"
+              src={output.subtitle_url}
+              srcLang="en"
+              label="English subtitles"
+              default
+            />
+          )}
           Your browser does not support the video tag.
         </video>
       </div>
@@ -114,7 +146,7 @@ export function OutputPanel({ job }: OutputPanelProps) {
       {/* Action CTA Buttons */}
       <div className="flex flex-col sm:flex-row gap-3 pt-2">
         <a
-          href={videoUrl}
+          href={output.video_url}
           download="final.mp4"
           className="flex-1 flex items-center justify-center gap-2 rounded-card bg-accent pt-2.5 pb-2 font-display text-[15px] font-extrabold uppercase text-accent-ink transition-all hover:brightness-110"
         >
@@ -122,14 +154,16 @@ export function OutputPanel({ job }: OutputPanelProps) {
           <span>Download Video (MP4)</span>
         </a>
         
-        <a
-          href={srtUrl}
-          download="subtitles.srt"
-          className="flex items-center justify-center gap-2 rounded-chip border border-border bg-surface-raised px-4 py-2.5 text-xs font-semibold text-text-secondary transition-colors hover:text-text-primary hover:bg-surface"
-        >
-          <FileText className="h-4 w-4" />
-          <span>Subtitles (SRT)</span>
-        </a>
+        {output.subtitle_url && (
+          <a
+            href={output.subtitle_url}
+            download="subtitles.srt"
+            className="flex items-center justify-center gap-2 rounded-chip border border-border bg-surface-raised px-4 py-2.5 text-xs font-semibold text-text-secondary transition-colors hover:text-text-primary hover:bg-surface"
+          >
+            <FileText className="h-4 w-4" />
+            <span>Subtitles (SRT)</span>
+          </a>
+        )}
       </div>
     </div>
   );

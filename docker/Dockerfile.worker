@@ -30,6 +30,7 @@ RUN mkdir -p /workspace/models/kokoro && \
 # Copy backend files
 COPY backend/ /workspace/backend/
 COPY prompts/ /workspace/prompts/
+COPY assets/ /workspace/assets/
 COPY configs/ /workspace/configs/
 COPY scripts/ /workspace/scripts/
 

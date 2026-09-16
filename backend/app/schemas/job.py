@@ -36,3 +36,11 @@ class JobResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class JobOutputResponse(BaseModel):
+    """Signed output links for a completed generation job."""
+
+    job_id: UUID
+    video_url: str
+    subtitle_url: Optional[str] = None

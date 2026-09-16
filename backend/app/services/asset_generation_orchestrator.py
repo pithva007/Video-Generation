@@ -239,7 +239,7 @@ class AssetGenerationOrchestrator:
                 # Log cost
                 self._log_cost(
                     job_id=clean_job_id,
-                    stage=CostStage.video_gen,
+                    stage=CostStage.VIDEO_GEN,
                     estimated_cost=float(video_cost_per_clip(name)),
                     unit="api_calls"
                 )

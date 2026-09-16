@@ -1,12 +1,36 @@
 from uuid import UUID
 from typing import List
-from fastapi import APIRouter, Depends, Query, status
-from backend.app.schemas.job import GenerateRequest, GenerateResponse, JobResponse, JobLogItem
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
+from backend.app.schemas.job import GenerateRequest, GenerateResponse, JobOutputResponse, JobResponse, JobLogItem
+from backend.app.core.database import get_db
+from backend.app.models.job import JobStatus
+from backend.app.models.project import AssetType, GeneratedAsset
+from backend.app.services.storage import StorageService
 from backend.app.services.job import JobService
 from backend.app.models.user import User
-from backend.app.api.dependencies import get_current_user, get_job_service, get_active_workspace
+from backend.app.api.dependencies import get_active_workspace, get_current_user, get_job_service, get_storage_service
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
+
+_JOB_PROGRESS = {
+    JobStatus.CREATED: 0,
+    JobStatus.QUEUED: 5,
+    JobStatus.RESEARCHING: 15,
+    JobStatus.RESEARCH_COMPLETE: 25,
+    JobStatus.PLANNING: 35,
+    JobStatus.PLANNING_COMPLETE: 45,
+    JobStatus.GENERATING_ASSETS: 60,
+    JobStatus.ASSETS_COMPLETE: 80,
+    JobStatus.RENDERING: 90,
+    JobStatus.COMPLETED: 100,
+    JobStatus.FAILED: 0,
+    JobStatus.CANCELLED: 0,
+}
+
+
+def _progress_for(status_value: JobStatus) -> int:
+    return _JOB_PROGRESS.get(status_value, 0)
 
 @router.post("", response_model=GenerateResponse, status_code=status.HTTP_202_ACCEPTED)
 async def trigger_generation_job(
@@ -41,7 +65,7 @@ async def list_jobs(
     
     response = []
     for job in jobs:
-        progress = 100 if job.status == "completed" else (0 if job.status == "created" else 45)
+        progress = _progress_for(job.status)
         response.append(
             JobResponse(
                 job_id=job.id,
@@ -66,7 +90,7 @@ async def get_job_status(
 ) -> JobResponse:
     """Retrieves progress logs and current state values of targeted job ID within the workspace."""
     job = await job_service.get_job(str(job_id), str(workspace_id))
-    progress = 100 if job.status == "completed" else (0 if job.status == "created" else 45)
+    progress = _progress_for(job.status)
     return JobResponse(
         job_id=job.id,
         project_id=job.project_id,
@@ -88,7 +112,7 @@ async def cancel_job(
 ) -> JobResponse:
     """Terminates asynchronous execution worker queue task for job within the workspace."""
     job = await job_service.cancel_job(str(job_id), str(workspace_id))
-    progress = 100 if job.status == "completed" else (0 if job.status == "created" else 45)
+    progress = _progress_for(job.status)
     return JobResponse(
         job_id=job.id,
         project_id=job.project_id,
@@ -99,4 +123,50 @@ async def cancel_job(
         failure_reason=job.failure_reason,
         logs=[JobLogItem.model_validate(log) for log in job.job_logs],
         created_at=job.created_at
+    )
+
+
+@router.get("/{job_id}/output", response_model=JobOutputResponse)
+async def get_job_output(
+    job_id: UUID,
+    current_user: User = Depends(get_current_user),
+    workspace_id: UUID = Depends(get_active_workspace),
+    job_service: JobService = Depends(get_job_service),
+    storage_service: StorageService = Depends(get_storage_service),
+    db: Session = Depends(get_db),
+) -> JobOutputResponse:
+    """Resolve the recorded final assets into short-lived download links."""
+    job = await job_service.get_job(str(job_id), str(workspace_id))
+    if job.status != JobStatus.COMPLETED:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Video render is not complete.")
+
+    final_video = (
+        db.query(GeneratedAsset)
+        .filter(
+            GeneratedAsset.job_id == job.id,
+            GeneratedAsset.scene_id.is_(None),
+            GeneratedAsset.asset_type == AssetType.VIDEO_CLIP,
+            GeneratedAsset.generator_name == "ffmpeg",
+        )
+        .order_by(GeneratedAsset.created_at.desc())
+        .first()
+    )
+    if not final_video:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Final video asset not found.")
+
+    subtitle = (
+        db.query(GeneratedAsset)
+        .filter(
+            GeneratedAsset.job_id == job.id,
+            GeneratedAsset.scene_id.is_(None),
+            GeneratedAsset.asset_type == AssetType.SUBTITLE_FILE,
+            GeneratedAsset.generator_name == "whisper",
+        )
+        .order_by(GeneratedAsset.created_at.desc())
+        .first()
+    )
+    return JobOutputResponse(
+        job_id=job.id,
+        video_url=await storage_service.generate_download_url(final_video.storage_path),
+        subtitle_url=(await storage_service.generate_download_url(subtitle.storage_path)) if subtitle else None,
     )

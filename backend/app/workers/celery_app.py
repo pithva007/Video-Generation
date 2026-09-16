@@ -41,7 +41,7 @@ celery_app.conf.update(
         "backend.app.workers.speech_tasks.*": {"queue": "queue.voice_gen"},
         "backend.app.workers.subtitle_tasks.*": {"queue": "queue.voice_gen"},
         "backend.app.workers.rendering_tasks.*": {"queue": "queue.render"},
-        "backend.app.workers.cleanup_tasks.*": {"queue": "queue.research"},
+        "backend.app.workers.cleanup_tasks.*": {"queue": "queue.cleanup"},
         "backend.app.workers.notification_tasks.*": {"queue": "queue.research"},
         "backend.app.workers.asset_tasks.*": {"queue": "queue.video_gen"},
         "backend.app.workers.batch_tasks.*": {"queue": "queue.image_gen"},

@@ -1,0 +1,30 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-migrate
+  namespace: video-platform
+  labels:
+    app: db-migrate
+spec:
+  backoffLimit: 2
+  template:
+    metadata:
+      labels:
+        app: db-migrate
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: ghcr.io/your-org/video-platform-backend:latest
+          imagePullPolicy: Always
+          command:
+            - alembic
+            - -c
+            - configs/alembic.ini
+            - upgrade
+            - head
+          envFrom:
+            - configMapRef:
+                name: video-platform-config
+            - secretRef:
+                name: video-platform-secrets

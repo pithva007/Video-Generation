@@ -29,7 +29,7 @@ spec:
       terminationGracePeriodSeconds: 120
       containers:
         - name: worker
-          image: ghcr.io/your-org/video-platform-backend:latest
+          image: ghcr.io/your-org/video-platform-worker:latest
           imagePullPolicy: Always
           command:
             - celery
@@ -82,7 +82,7 @@ spec:
       terminationGracePeriodSeconds: 300
       containers:
         - name: worker
-          image: ghcr.io/your-org/video-platform-backend:latest
+          image: ghcr.io/your-org/video-platform-worker:latest
           imagePullPolicy: Always
           command:
             - celery
@@ -131,7 +131,7 @@ spec:
       terminationGracePeriodSeconds: 300
       containers:
         - name: worker
-          image: ghcr.io/your-org/video-platform-backend:latest
+          image: ghcr.io/your-org/video-platform-worker:latest
           imagePullPolicy: Always
           command:
             - celery
@@ -140,7 +140,7 @@ spec:
             - worker
             - --loglevel=info
             - -Q
-            - queue.rendering
+            - queue.render
             - --concurrency=2
           envFrom:
             - configMapRef:
@@ -182,7 +182,7 @@ spec:
       terminationGracePeriodSeconds: 60
       containers:
         - name: worker
-          image: ghcr.io/your-org/video-platform-backend:latest
+          image: ghcr.io/your-org/video-platform-worker:latest
           imagePullPolicy: Always
           command:
             - celery
@@ -231,7 +231,7 @@ spec:
       terminationGracePeriodSeconds: 60
       containers:
         - name: worker
-          image: ghcr.io/your-org/video-platform-backend:latest
+          image: ghcr.io/your-org/video-platform-worker:latest
           imagePullPolicy: Always
           command:
             - celery
@@ -240,7 +240,7 @@ spec:
             - worker
             - --loglevel=info
             - -Q
-            - queue.audio,queue.cleanup
+            - queue.voice_gen,queue.cleanup
             - --concurrency=2
           envFrom:
             - configMapRef:

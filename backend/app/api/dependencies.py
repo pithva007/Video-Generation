@@ -74,14 +74,15 @@ def get_job_service(
     return JobService(db, queue_provider)
 
 
-def get_storage_provider() -> LocalStorageProvider:
+def get_storage_provider():
     # Resolve active storage provider
-    if settings.STORAGE_PROVIDER == "s3":
+    if settings.STORAGE_PROVIDER in {"s3", "minio"}:
         return S3StorageProvider(
             endpoint_url=settings.STORAGE_ENDPOINT,
             access_key=settings.STORAGE_ACCESS_KEY,
             secret_key=settings.STORAGE_SECRET_KEY,
-            bucket_name=settings.STORAGE_BUCKET_NAME
+            bucket_name=settings.STORAGE_BUCKET_NAME,
+            secure=settings.STORAGE_SECURE,
         )
     return LocalStorageProvider(base_directory="./storage")
 

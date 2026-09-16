@@ -35,13 +35,16 @@ app = FastAPI(
     debug=settings.DEBUG,
 )
 
+cors_allowed_origins = settings.cors_allowed_origins
+trusted_hosts = settings.trusted_hosts
+
 # ─── Prometheus instrumentation (/metrics — unauthenticated, Prometheus-internal) ───
 Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 
 # Apply Security & Native Middlewares
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=cors_allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -49,7 +52,7 @@ app.add_middleware(
 
 app.add_middleware(
     TrustedHostMiddleware,
-    allowed_hosts=["*"]  # Restrict to verified deployment domains in production
+    allowed_hosts=trusted_hosts,
 )
 
 app.add_middleware(
@@ -61,13 +64,37 @@ app.add_middleware(
 # Simple sliding-window counters keyed by (key, minute_bucket).
 # For production, replace with Redis INCR/EXPIRE or a proper token-bucket.
 _rate_limit_store: dict = defaultdict(lambda: {"count": 0, "bucket": -1})
-_rate_limit_lock_store: dict = defaultdict(lambda: {"count": 0, "bucket": -1})
+_RATE_LIMIT_LUA = """
+local count = redis.call('INCR', KEYS[1])
+if count == 1 then
+    redis.call('EXPIRE', KEYS[1], ARGV[1])
+end
+return count
+"""
 
 
 def _check_rate_limit(key: str, max_requests: int, window_seconds: int = 60) -> bool:
-    """Returns True if request is allowed, False if rate limit exceeded."""
+    """Returns True if request is allowed, using Redis across API replicas.
+
+    Local in-memory limiting remains only as a development outage fallback. A
+    Redis counter has a window-scoped key and atomic increment/expiry so pods
+    enforce one shared limit rather than one limit per process.
+    """
     now = int(time.time())
     bucket = now // window_seconds
+    try:
+        from backend.app.core.redis import redis_manager
+
+        count = redis_manager.client.eval(
+            _RATE_LIMIT_LUA,
+            1,
+            f"rate_limit:{key}:{bucket}",
+            window_seconds * 2,
+        )
+        return int(count) <= max_requests
+    except Exception as exc:
+        logger.warning("Redis rate limit unavailable; using local fallback: %s", exc)
+
     entry = _rate_limit_store[key]
     if entry["bucket"] != bucket:
         entry["count"] = 0
@@ -195,6 +222,7 @@ async def _poll_queue_depths():
 
 @app.on_event("startup")
 async def startup_event():
+    settings.validate_startup_configuration()
     asyncio.create_task(_poll_queue_depths())
 
 

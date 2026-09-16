@@ -33,6 +33,11 @@ class StorageService:
 
     async def generate_download_url(self, file_path: str, expiration_seconds: int = 3600) -> str:
         """Generates a temporary access link for secure downloading, cached in Redis for 80% of TTL."""
+        # Historical rows may contain an already-resolved provider URL. New
+        # pipeline writes store object keys, but keeping this compatibility path
+        # avoids breaking videos rendered before the key-only contract.
+        if file_path.startswith(("http://", "https://", "file://")):
+            return file_path
         cache_key = f"presigned:{file_path}"
         if redis_client:
             try:

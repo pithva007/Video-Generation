@@ -1,5 +1,5 @@
 import os
-from typing import Optional
+from typing import List, Optional
 from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     JWT_SECRET: str = "super_secret_signing_key_change_me_in_production_1234567890"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
+    CORS_ALLOWED_ORIGINS: str = "http://localhost:3000"
+    TRUSTED_HOSTS: str = "localhost,127.0.0.1,testserver"
 
     # Databases
     DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/video_generation"
@@ -177,6 +179,10 @@ class Settings(BaseSettings):
     CAPTION_ACTIVE_COLOR: str = "&H0000D7FF&"  # ASS &HAABBGGRR& — gold active word
     CAPTION_FONT: str = "Anton"  # bundled at assets/fonts (OFL licensed)
     CAPTION_FONTS_DIR: str = "/workspace/assets/fonts"
+    # "none" leaves non-aligned local voices on readable SRT captions. Set to
+    # "elevenlabs" to force-align locally generated audio before animated
+    # word-level captions are rendered.
+    CAPTION_ALIGNMENT_PROVIDER: str = "none"  # none, elevenlabs
 
     # Render polish (Task 3)
     TRANSITION_STYLE: str = "crossfade"  # crossfade, cut
@@ -214,5 +220,81 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         extra = "ignore"
+
+    def csv(self, value: str) -> List[str]:
+        """Return normalized comma-separated configuration values."""
+        return [item.strip() for item in value.split(",") if item.strip()]
+
+    @property
+    def cors_allowed_origins(self) -> List[str]:
+        return self.csv(self.CORS_ALLOWED_ORIGINS)
+
+    @property
+    def trusted_hosts(self) -> List[str]:
+        return self.csv(self.TRUSTED_HOSTS)
+
+    def production_configuration_errors(self) -> List[str]:
+        """Return actionable errors for configurations that cannot safely run jobs.
+
+        Development and tests intentionally support local fallbacks. Production
+        must be explicit: accepting a job which can only produce mock output or
+        wait on a missing provider is worse than rejecting it at startup.
+        """
+        errors: List[str] = []
+        if self.JWT_SECRET == "super_secret_signing_key_change_me_in_production_1234567890":
+            errors.append("JWT_SECRET must be replaced in production.")
+        if "*" in self.cors_allowed_origins:
+            errors.append("CORS_ALLOWED_ORIGINS must list explicit production origins.")
+        if not self.cors_allowed_origins:
+            errors.append("CORS_ALLOWED_ORIGINS must not be empty in production.")
+        if "*" in self.trusted_hosts:
+            errors.append("TRUSTED_HOSTS must list explicit production hosts.")
+        if not self.trusted_hosts:
+            errors.append("TRUSTED_HOSTS must not be empty in production.")
+        if self.STORAGE_PROVIDER not in {"s3", "minio"}:
+            errors.append("STORAGE_PROVIDER must be 's3' or 'minio' in production.")
+        if not all((self.STORAGE_ENDPOINT, self.STORAGE_ACCESS_KEY, self.STORAGE_SECRET_KEY)):
+            errors.append("Object storage endpoint and credentials are required in production.")
+
+        llm_names = set(self.csv(self.LLM_PROVIDER_ORDER))
+        if not (("groq" in llm_names and self.GROQ_API_KEY) or ("gemini" in llm_names and self.GEMINI_API_KEY)):
+            errors.append("Configure a keyed provider from LLM_PROVIDER_ORDER (groq or gemini).")
+        if not self.TAVILY_API_KEY:
+            errors.append("TAVILY_API_KEY is required for real production research.")
+
+        image_provider = self.IMAGE_PROVIDER.lower()
+        has_image_provider = (
+            (image_provider in {"auto", "gemini"} and self.GEMINI_API_KEY)
+            or (image_provider in {"auto", "fal"} and self.FAL_KEY)
+            or (image_provider in {"auto", "flux"} and self.FLUX_API_URL)
+        )
+        if not has_image_provider:
+            errors.append("Configure a real image provider (GEMINI_API_KEY, FAL_KEY, or FLUX_API_URL).")
+
+        if self.VIDEO_PROVIDER in {"i2v", "fal_i2v"} and self.I2V_PROVIDER == "fal" and not self.FAL_KEY:
+            errors.append("FAL_KEY is required when VIDEO_PROVIDER uses fal image-to-video.")
+        if self.VIDEO_PROVIDER in {"i2v", "fal_i2v"} and self.I2V_PROVIDER == "replicate" and not self.REPLICATE_API_TOKEN:
+            errors.append("REPLICATE_API_TOKEN is required when VIDEO_PROVIDER uses Replicate image-to-video.")
+        if self.VIDEO_PROVIDER == "replicate" and not self.REPLICATE_API_TOKEN:
+            errors.append("REPLICATE_API_TOKEN is required when VIDEO_PROVIDER=replicate.")
+        if self.VIDEO_PROVIDER == "self_hosted" and not any((self.WAN_API_URL, self.LTX_API_URL, self.COGVIDEOX_API_URL)):
+            errors.append("A self-hosted video endpoint is required when VIDEO_PROVIDER=self_hosted.")
+
+        if self.TTS_PROVIDER == "elevenlabs" and not self.ELEVENLABS_API_KEY:
+            errors.append("ELEVENLABS_API_KEY is required when TTS_PROVIDER=elevenlabs.")
+        if self.TTS_PROVIDER == "replicate" and not self.REPLICATE_API_TOKEN:
+            errors.append("REPLICATE_API_TOKEN is required when TTS_PROVIDER=replicate.")
+        if self.TTS_PROVIDER == "self_hosted" and not self.XTTS_API_URL:
+            errors.append("XTTS_API_URL is required when TTS_PROVIDER=self_hosted.")
+        if self.CAPTION_ALIGNMENT_PROVIDER == "elevenlabs" and not self.ELEVENLABS_API_KEY:
+            errors.append("ELEVENLABS_API_KEY is required when CAPTION_ALIGNMENT_PROVIDER=elevenlabs.")
+        return errors
+
+    def validate_startup_configuration(self) -> None:
+        if self.ENVIRONMENT.lower() != "production":
+            return
+        errors = self.production_configuration_errors()
+        if errors:
+            raise RuntimeError("Invalid production configuration: " + " ".join(errors))
 
 settings = Settings()

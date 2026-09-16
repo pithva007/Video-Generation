@@ -164,6 +164,10 @@ export const api = {
     get: async (id: string): Promise<Job> => {
       return request(`/api/proxy/jobs/${id}`, { method: "GET" }, JobSchema);
     },
+
+    getOutput: async (id: string): Promise<{ job_id: string; video_url: string; subtitle_url?: string | null }> => {
+      return request(`/api/proxy/jobs/${id}/output`, { method: "GET" });
+    },
     
     getAssets: async (id: string): Promise<any[]> => {
       return request(`/api/proxy/jobs/${id}/assets`, { method: "GET" });

@@ -61,7 +61,10 @@ class CostStage(str, Enum):
     RESEARCH = "research"
     PLANNING = "planning"
     IMAGE_GEN = "image_gen"
-    video_gen = "video_gen"
+    VIDEO_GEN = "video_gen"
+    # Backwards-compatible alias for rows and integrations written before the
+    # enum member followed the project's uppercase convention.
+    video_gen = VIDEO_GEN
     VOICE_GEN = "voice_gen"
     MUSIC_GEN = "music_gen"
     RENDER = "render"

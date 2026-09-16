@@ -8,6 +8,7 @@ env:
   REGISTRY: ghcr.io
   BACKEND_IMAGE: ghcr.io/${{ github.repository_owner }}/video-platform-backend
   FRONTEND_IMAGE: ghcr.io/${{ github.repository_owner }}/video-platform-frontend
+  WORKER_IMAGE: ghcr.io/${{ github.repository_owner }}/video-platform-worker
 
 jobs:
   # ─── Build & Push Docker images to GHCR ─────────────────────────────────────
@@ -64,6 +65,18 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Build & Push Worker Image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: docker/Dockerfile.worker
+          push: true
+          tags: |
+            ${{ env.WORKER_IMAGE }}:${{ steps.vars.outputs.sha }}
+            ${{ env.WORKER_IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
   # ─── Deploy to Kubernetes Staging Cluster ────────────────────────────────────
   deploy:
     name: Deploy to Kubernetes (Staging)
@@ -100,9 +113,34 @@ jobs:
             --from-literal=REDIS_URL="${{ secrets.REDIS_URL }}" \
             --from-literal=STORAGE_ACCESS_KEY="${{ secrets.STORAGE_ACCESS_KEY }}" \
             --from-literal=STORAGE_SECRET_KEY="${{ secrets.STORAGE_SECRET_KEY }}" \
-            --from-literal=OPENAI_API_KEY="${{ secrets.OPENAI_API_KEY }}" \
-            --from-literal=ANTHROPIC_API_KEY="${{ secrets.ANTHROPIC_API_KEY }}" \
+            --from-literal=STORAGE_ENDPOINT="${{ secrets.STORAGE_ENDPOINT }}" \
+            --from-literal=GROQ_API_KEY="${{ secrets.GROQ_API_KEY }}" \
+            --from-literal=GEMINI_API_KEY="${{ secrets.GEMINI_API_KEY }}" \
+            --from-literal=TAVILY_API_KEY="${{ secrets.TAVILY_API_KEY }}" \
+            --from-literal=PEXELS_API_KEY="${{ secrets.PEXELS_API_KEY }}" \
+            --from-literal=FAL_KEY="${{ secrets.FAL_KEY }}" \
+            --from-literal=REPLICATE_API_TOKEN="${{ secrets.REPLICATE_API_TOKEN }}" \
+            --from-literal=ELEVENLABS_API_KEY="${{ secrets.ELEVENLABS_API_KEY }}" \
+            --from-literal=CORS_ALLOWED_ORIGINS="${{ secrets.CORS_ALLOWED_ORIGINS }}" \
+            --from-literal=TRUSTED_HOSTS="${{ secrets.TRUSTED_HOSTS }}" \
             --dry-run=client -o yaml | kubectl apply -f -
+          kubectl apply -f k8s/backend/
+          kubectl apply -f k8s/frontend/
+          kubectl apply -f k8s/redis/
+          kubectl apply -f k8s/postgres/
+          kubectl apply -f k8s/workers/deployment.yaml
+          kubectl delete job db-migrate --namespace=video-platform --ignore-not-found=true
+          kubectl create job db-migrate \
+            --namespace=video-platform \
+            --image=${{ env.BACKEND_IMAGE }}:${{ needs.build-and-push.outputs.git_sha }} \
+            --dry-run=client -o yaml \
+            -- alembic -c configs/alembic.ini upgrade head \
+            | kubectl set env --local -f - \
+              --from=configmap/video-platform-config \
+              --from=secret/video-platform-secrets \
+              -o yaml \
+            | kubectl apply -f -
+          kubectl wait --for=condition=complete job/db-migrate --namespace=video-platform --timeout=180s
 
       - name: Rolling Update — Backend
         run: |
@@ -115,6 +153,14 @@ jobs:
           kubectl set image deployment/frontend \
             frontend=${{ env.FRONTEND_IMAGE }}:${{ needs.build-and-push.outputs.git_sha }} \
             --namespace=video-platform
+
+      - name: Rolling Update — Workers
+        run: |
+          for deployment in worker-image-gen worker-video-gen worker-render worker-planning worker-audio-cleanup; do
+            kubectl set image deployment/$deployment \
+              worker=${{ env.WORKER_IMAGE }}:${{ needs.build-and-push.outputs.git_sha }} \
+              --namespace=video-platform
+          done
 
       - name: Wait for Backend Rollout
         run: |

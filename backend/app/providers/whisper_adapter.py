@@ -2,6 +2,7 @@ import time
 import logging
 from io import BytesIO
 from typing import List, Optional
+import httpx
 from backend.app.providers.subtitle import SubtitleGenerator, SubtitleCompilationRequest, SubtitleCompilationResponse
 from backend.app.providers.speech import WordTimestamp
 from backend.app.providers.storage import StorageProvider
@@ -11,9 +12,13 @@ from backend.app.core.config import settings
 logger = logging.getLogger(__name__)
 
 class WhisperAdapter(SubtitleGenerator):
-    """Concrete SubtitleGenerator adapter using Whisper/word-timestamps to format and save SRT subtitles."""
-    
-    _model_cache = None
+    """Caption compiler with optional real forced alignment.
+
+    The historical class name is retained for compatibility. It does not claim
+    to run Whisper: supplied timestamps are compiled into SRT. For local TTS
+    voices, ``CAPTION_ALIGNMENT_PROVIDER=elevenlabs`` calls a real forced-
+    alignment endpoint before word-level captions are burned.
+    """
 
     def __init__(self, storage: StorageProvider, model_size: str = "base"):
         self.storage = storage
@@ -71,13 +76,57 @@ class WhisperAdapter(SubtitleGenerator):
 
         return "\n".join(lines)
 
+    async def force_align_audio(self, audio_path_local: str, transcript: str) -> List[WordTimestamp]:
+        """Return real word timings for an audio file and its known transcript.
+
+        This is deliberately opt-in: users who choose a local/free TTS lane
+        can keep basic captions, or configure a paid alignment service to get
+        frame-accurate animated captions. Failed alignment never replaces a
+        successful video render with a caption-only failure.
+        """
+        if settings.CAPTION_ALIGNMENT_PROVIDER != "elevenlabs":
+            return []
+        if not settings.ELEVENLABS_API_KEY:
+            raise AdapterUnavailableError(
+                "ELEVENLABS_API_KEY is required for CAPTION_ALIGNMENT_PROVIDER=elevenlabs."
+            )
+
+        try:
+            with open(audio_path_local, "rb") as audio_file:
+                async with httpx.AsyncClient(timeout=120.0) as client:
+                    response = await client.post(
+                        "https://api.elevenlabs.io/v1/forced-alignment",
+                        headers={"xi-api-key": settings.ELEVENLABS_API_KEY},
+                        data={"text": transcript},
+                        files={"file": ("voice.wav", audio_file, "audio/wav")},
+                    )
+        except OSError as exc:
+            raise ExternalServiceError(f"Unable to read audio for forced alignment: {exc}")
+        except httpx.RequestError as exc:
+            raise ExternalServiceError(f"Forced alignment request failed: {exc}")
+
+        if response.status_code != 200:
+            raise ExternalServiceError(
+                f"Forced alignment returned {response.status_code}",
+                details={"response": response.text[:2000]},
+            )
+
+        try:
+            words = response.json().get("words", [])
+            return [
+                WordTimestamp(
+                    word=item["text"],
+                    start_time=float(item["start"]),
+                    end_time=float(item["end"]),
+                )
+                for item in words
+                if item.get("text") and item.get("start") is not None and item.get("end") is not None
+            ]
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ExternalServiceError(f"Forced alignment returned malformed word timings: {exc}")
+
     async def compile_subtitles(self, request: SubtitleCompilationRequest) -> SubtitleCompilationResponse:
         """Formats word timestamps into SRT and uploads it immediately to the storage provider."""
-        # Lazy model loading mock or configure
-        if WhisperAdapter._model_cache is None:
-            logger.info(f"Lazily loading Whisper model ({self.model_size}) into worker memory...")
-            WhisperAdapter._model_cache = f"whisper_{self.model_size}_weights"
-
         start_time = time.time()
         try:
             srt_content = self.timestamps_to_srt(request.word_timestamps)
@@ -102,11 +151,11 @@ class WhisperAdapter(SubtitleGenerator):
         word_timestamps: List[WordTimestamp], 
         storage_path: str
     ) -> str:
-        """Simulates transcribing the final mixed audio track using Whisper and returns the uploaded SRT URL."""
-        if WhisperAdapter._model_cache is None:
-            logger.info(f"Lazily loading Whisper model ({self.model_size}) into worker memory...")
-            WhisperAdapter._model_cache = f"whisper_{self.model_size}_weights"
+        """Compile supplied, already-aligned words into SRT and upload it.
 
+        ``audio_path_local`` remains part of the contract for a future local
+        ASR adapter and documents that this SRT belongs to that rendered audio.
+        """
         try:
             # Generate SRT contents from the synchronized word timestamps
             srt_content = self.timestamps_to_srt(word_timestamps)

@@ -10,6 +10,7 @@ from backend.app.core.database import get_db
 from backend.app.services.project import ProjectService
 from backend.app.services.promotion import PromotionService
 from backend.app.services.storage import StorageService
+from backend.app.models.project import AssetType, GeneratedAsset
 from backend.app.models.user import User
 from backend.app.api.dependencies import get_current_user, get_project_service, get_storage_service, get_active_workspace
 
@@ -108,10 +109,25 @@ async def get_project_download_link(
             detail="Video has not been successfully compiled yet."
         )
     
-    # Resolve presigned link
-    file_key = f"outputs/{project.id}_final.mp4"
+    # The renderer keys output by job ID. Look up the recorded final asset
+    # rather than guessing a project-ID filename that was never uploaded.
+    job_ids = [job.id for job in project.jobs]
+    final_asset = (
+        db.query(GeneratedAsset)
+        .filter(
+            GeneratedAsset.job_id.in_(job_ids),
+            GeneratedAsset.scene_id.is_(None),
+            GeneratedAsset.asset_type == AssetType.VIDEO_CLIP,
+            GeneratedAsset.generator_name == "ffmpeg",
+        )
+        .order_by(GeneratedAsset.created_at.desc())
+        .first()
+    )
+    if not final_asset:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Final video asset not found.")
+
     from datetime import datetime, timezone, timedelta
-    url = await storage_service.generate_download_url(file_key, expiration_seconds=3600)
+    url = await storage_service.generate_download_url(final_asset.storage_path, expiration_seconds=3600)
     
     return DownloadResponse(
         project_id=project.id,

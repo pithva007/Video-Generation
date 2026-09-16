@@ -37,6 +37,7 @@ ENV PYTHONDONTWRITEBYTECODE=1
 # Copy project files
 COPY backend/ /workspace/backend/
 COPY prompts/ /workspace/prompts/
+COPY assets/ /workspace/assets/
 COPY configs/ /workspace/configs/
 COPY scripts/ /workspace/scripts/
 COPY pyproject.toml /workspace/pyproject.toml
