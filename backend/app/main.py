@@ -152,7 +152,27 @@ async def global_middleware(request: Request, call_next):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     if settings.ENVIRONMENT == "production":
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-    response.headers["Content-Security-Policy"] = "default-src 'self'"
+
+    # CSP: 'self' for scripts/styles, allow Google Fonts (used by frontend),
+    # allow the configured storage endpoint for media (images/video served from
+    # MinIO or S3), and allow data: URIs for inline assets. The API itself never
+    # serves an HTML page that loads scripts, so this header primarily protects
+    # any future web-facing surface and signals intent to security scanners.
+    storage_src = ""
+    if settings.STORAGE_ENDPOINT:
+        scheme = "https" if settings.STORAGE_SECURE else "http"
+        storage_src = f" {scheme}://{settings.STORAGE_ENDPOINT}"
+
+    response.headers["Content-Security-Policy"] = (
+        f"default-src 'self';"
+        f" font-src 'self' https://fonts.gstatic.com data:;"
+        f" style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;"
+        f" img-src 'self' data: blob:{storage_src};"
+        f" media-src 'self' blob:{storage_src};"
+        f" connect-src 'self'{storage_src};"
+        f" script-src 'self' 'unsafe-inline';"
+        f" frame-ancestors 'none'"
+    )
 
     # ── Structured JSON log ───────────────────────────────────────────────────
     # Extract correlation IDs from headers if forwarded by workers/services
