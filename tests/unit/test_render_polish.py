@@ -50,6 +50,47 @@ def test_kenburns_legacy_callers_without_scene_index_still_work():
     assert d in _DIRECTIONS
 
 
+def test_kenburns_campaign_variations_get_distinct_direction_sequences():
+    """Different variation_keys (project IDs) must produce diverse motion
+    sequences even when they share the same IdentityKit seed.
+
+    With 4 directions and two coprime step sizes (1 and 3), there are 8
+    possible distinct 6-scene sequences. With 10 random variation keys we
+    can only guarantee that most are different, not all 10 (pigeonhole). The
+    test asserts the two real invariants:
+      1. At least half the sequences are distinct (no clustering on one pattern).
+      2. Within every variation, consecutive scenes never repeat the same direction.
+    """
+    import uuid
+    adapter = KenBurnsAdapter(_mock_storage())
+    seed = 42  # typical IdentityKit default seed
+
+    sequences = []
+    for _ in range(10):
+        vk = str(uuid.uuid4())
+        seq = tuple(
+            adapter._pick_direction(
+                VideoGenerationRequest(
+                    prompt="test", duration_seconds=3.0, aspect_ratio="9:16",
+                    seed=seed, image_url="s.png", scene_index=i, variation_key=vk,
+                )
+            )
+            for i in range(6)
+        )
+        sequences.append(seq)
+        # Consecutive scenes within one variation must never repeat
+        for a, b in zip(seq, seq[1:]):
+            assert a != b, f"variation {vk!r} repeated direction {a!r} on consecutive scenes"
+
+    # At least 50% of the sequences must be distinct (8 possible → very
+    # unlikely all 10 collapse to ≤5 patterns with random UUIDs)
+    distinct = len(set(sequences))
+    assert distinct >= 5, (
+        f"Ken Burns variation diversity is too low: only {distinct}/10 sequences "
+        f"are distinct. Expected at least 5 across 8 possible patterns."
+    )
+
+
 def test_kenburns_filter_uses_eased_motion_and_wider_zoom():
     adapter = KenBurnsAdapter(_mock_storage())
     with patch.object(settings, "KENBURNS_GRAIN", False):

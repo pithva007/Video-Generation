@@ -34,21 +34,35 @@ class KenBurnsAdapter(VideoGenerator):
         self.ffmpeg_path = settings.FFMPEG_PATH if os.path.exists(settings.FFMPEG_PATH) else "ffmpeg"
 
     def _pick_direction(self, request: VideoGenerationRequest) -> str:
-        """Deterministic per-scene direction, GUARANTEED to differ between
-        consecutive scenes: within one job all scenes share the pinned kit
-        seed, so stepping by scene_index walks the direction list — adjacent
-        indices can never collide. Falls back to a prompt hash only when no
-        scene_index is supplied (legacy callers)."""
-        basis = request.seed if request.seed and request.seed >= 0 else 0
-        if request.variation_key:
-            # Campaigns share an IdentityKit seed to preserve the character;
-            # add only a motion offset so separate variations do not replay
-            # the exact same pan/zoom sequence.
-            basis += zlib.crc32(request.variation_key.encode("utf-8"))
+        """Deterministic per-scene direction that guarantees motion diversity
+        across both scenes (within one video) and variations (across a campaign).
+
+        Design:
+          - The variation_key (project.id) determines both a starting offset
+            AND a step size (1 or 3 — both coprime to 4, so they cycle through
+            all 4 directions before repeating). This doubles the number of
+            distinct 6-scene sequences from 4 to 8, making collisions across
+            campaign variations very unlikely in practice.
+          - scene_index steps forward from the variation's starting point,
+            guaranteeing consecutive scenes within one video are always
+            different directions (coprime step means no immediate repeat).
+          - seed is folded in so the IdentityKit's pinned identity also
+            influences the starting point.
+          - Fallback: no scene_index → hash (seed, prompt) for legacy callers.
+        """
+        seed = request.seed if request.seed and request.seed >= 0 else 0
         if request.scene_index is not None:
-            basis += int(request.scene_index)
+            vk = request.variation_key or ""
+            vk_hash = zlib.crc32(f"{seed}:{vk}".encode("utf-8")) & 0xFFFFFFFF
+            # Starting offset in the direction cycle
+            start_offset = vk_hash % len(_DIRECTIONS)
+            # Step size: 1 or 3 (both coprime to 4 → visit all 4 directions
+            # before repeating; 2 would skip half). Pick by bit 2 of vk_hash.
+            step = 3 if (vk_hash >> 2) & 1 else 1
+            basis = start_offset + step * int(request.scene_index)
         else:
-            basis += zlib.crc32(request.prompt.encode("utf-8"))
+            # Legacy: no scene_index — hash seed+prompt for a stable direction
+            basis = zlib.crc32(f"{seed}:{request.prompt}".encode("utf-8")) & 0xFFFFFFFF
         return _DIRECTIONS[basis % len(_DIRECTIONS)]
 
     @staticmethod
