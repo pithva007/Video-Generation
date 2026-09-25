@@ -3,6 +3,7 @@ import time
 import logging
 import json
 from collections import defaultdict
+from backend.app.core.redis import redis_manager
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -60,10 +61,11 @@ app.add_middleware(
     minimum_size=1000  # Compress payloads exceeding 1KB
 )
 
-# ─── In-memory rate limiting stores ──────────────────────────────────────────
-# Simple sliding-window counters keyed by (key, minute_bucket).
-# For production, replace with Redis INCR/EXPIRE or a proper token-bucket.
-_rate_limit_store: dict = defaultdict(lambda: {"count": 0, "bucket": -1})
+# ─── Redis-backed rate limiting ──────────────────────────────────────────────
+# Atomic sliding-window counter via a Lua script: one shared counter per
+# (key, time-bucket) across ALL API pods. Falls back to an in-process counter
+# only when Redis is completely unreachable (e.g. cold local dev start).
+_rate_limit_fallback: dict = defaultdict(lambda: {"count": 0, "bucket": -1})
 _RATE_LIMIT_LUA = """
 local count = redis.call('INCR', KEYS[1])
 if count == 1 then
@@ -73,29 +75,35 @@ return count
 """
 
 
-def _check_rate_limit(key: str, max_requests: int, window_seconds: int = 60) -> bool:
-    """Returns True if request is allowed, using Redis across API replicas.
+def _redis_eval_rate_limit(key: str, window_seconds: int) -> int:
+    """Synchronous Redis Lua eval — called via asyncio.to_thread to avoid blocking the event loop."""
+    return int(redis_manager.client.eval(
+        _RATE_LIMIT_LUA,
+        1,
+        key,
+        window_seconds * 2,   # TTL is 2× the window so the key outlives the bucket
+    ))
 
-    Local in-memory limiting remains only as a development outage fallback. A
-    Redis counter has a window-scoped key and atomic increment/expiry so pods
-    enforce one shared limit rather than one limit per process.
+
+async def _check_rate_limit(key: str, max_requests: int, window_seconds: int = 60) -> bool:
+    """Returns True (allowed) or False (limit exceeded).
+
+    Uses an async-safe Redis call so it never blocks the FastAPI event loop.
+    Falls back to a local in-process counter only when Redis is unreachable,
+    so the app degrades gracefully on cold starts or transient Redis outages.
     """
+    import asyncio
     now = int(time.time())
     bucket = now // window_seconds
+    redis_key = f"rate_limit:{key}:{bucket}"
     try:
-        from backend.app.core.redis import redis_manager
-
-        count = redis_manager.client.eval(
-            _RATE_LIMIT_LUA,
-            1,
-            f"rate_limit:{key}:{bucket}",
-            window_seconds * 2,
-        )
-        return int(count) <= max_requests
+        count = await asyncio.to_thread(_redis_eval_rate_limit, redis_key, window_seconds)
+        return count <= max_requests
     except Exception as exc:
-        logger.warning("Redis rate limit unavailable; using local fallback: %s", exc)
+        logger.warning("Redis rate limit unavailable; using in-process fallback: %s", exc)
 
-    entry = _rate_limit_store[key]
+    # In-process fallback (single-pod only — acceptable during Redis downtime)
+    entry = _rate_limit_fallback[key]
     if entry["bucket"] != bucket:
         entry["count"] = 0
         entry["bucket"] = bucket
@@ -119,7 +127,7 @@ async def global_middleware(request: Request, call_next):
     # POST /api/v1/jobs — 10 req/min per workspace
     if method == "POST" and path == "/api/v1/jobs":
         workspace_id = request.headers.get("x-workspace-id", "unknown")
-        if not _check_rate_limit(f"jobs:{workspace_id}", max_requests=10, window_seconds=60):
+        if not await _check_rate_limit(f"jobs:{workspace_id}", max_requests=10, window_seconds=60):
             logger.warning(f"Rate limit exceeded for workspace {workspace_id} on POST /jobs")
             return JSONResponse(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -130,7 +138,7 @@ async def global_middleware(request: Request, call_next):
     # POST /api/v1/auth/login — 5 req/min per IP
     if method == "POST" and path == "/api/v1/auth/login":
         client_ip = request.client.host if request.client else "unknown"
-        if not _check_rate_limit(f"login:{client_ip}", max_requests=5, window_seconds=60):
+        if not await _check_rate_limit(f"login:{client_ip}", max_requests=5, window_seconds=60):
             logger.warning(f"Rate limit exceeded for IP {client_ip} on POST /auth/login")
             return JSONResponse(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
