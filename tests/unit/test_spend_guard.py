@@ -139,7 +139,7 @@ def _book_spend(db_session: Session, amount: str, hours_ago: float = 1.0) -> Non
     db_session.add(
         CostLedger(
             job_id=job.id,
-            stage=CostStage.video_gen,
+            stage=CostStage.VIDEO_GEN,
             estimated_cost=Decimal(amount),
             actual_cost=Decimal(amount),
             unit="api_calls",

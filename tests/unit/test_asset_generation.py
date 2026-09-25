@@ -159,7 +159,7 @@ async def test_orchestrator_video_generation_fallback(
     assert len(ledgers) == 2
     assert ledgers[0].stage == CostStage.IMAGE_GEN
     assert float(ledgers[0].actual_cost) == 0.0
-    assert ledgers[1].stage == CostStage.video_gen
+    assert ledgers[1].stage == CostStage.VIDEO_GEN
     assert float(ledgers[1].actual_cost) == 0.0
 
 
