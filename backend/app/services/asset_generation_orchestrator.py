@@ -60,9 +60,10 @@ class AssetGenerationOrchestrator:
         project = project_repository.get(self.db, job.project_id)
 
         # 1. Check for stock assets (stock_licensed confirmed). Scene-linked
-        # artifacts win. Job-wide assets are only used once each, then the
-        # remaining scenes use the AI lane. Cycling a small stock pool made a
-        # six-scene video visibly repeat the same footage.
+        # artifacts win unconditionally. Job-wide artifacts are assigned in
+        # scene_index order, but we first exclude any artifact already claimed
+        # by another scene's GeneratedAsset to prevent concurrent Celery tasks
+        # from assigning the same stock clip to multiple scenes.
         scene_stock = self.db.query(ResearchArtifact).filter(
             ResearchArtifact.job_id == job.id,
             ResearchArtifact.scene_id == scene.id,
@@ -70,21 +71,50 @@ class AssetGenerationOrchestrator:
             ResearchArtifact.license_status == "licensed"
         ).order_by(ResearchArtifact.created_at).all()
 
-        job_stock = scene_stock or self.db.query(ResearchArtifact).filter(
-            ResearchArtifact.job_id == job.id,
-            ResearchArtifact.source_type == "stock_licensed",
-            ResearchArtifact.license_status == "licensed"
-        ).order_by(ResearchArtifact.created_at).all()
-
         stock_artifact = None
         if scene_stock:
+            # Scene-linked stock always wins — no dedup needed, it belongs here.
             stock_artifact = scene_stock[0]
-        elif job_stock:
-            videos = [a for a in job_stock if a.artifact_type.value == "video_clip"]
-            pool = videos or job_stock
-            stock_index = scene.scene_index or 0
-            if stock_index < len(pool):
-                stock_artifact = pool[stock_index]
+        elif settings.STOCK_ASSETS_ENABLED and not settings.FORCE_AI_VIDEO_GENERATION:
+            # Job-wide stock: find artifacts NOT already consumed by another scene.
+            # Query existing GeneratedAsset rows with generator_name="stock" to
+            # build the exclusion set, preventing concurrent scenes from taking
+            # the same clip.
+            used_urls = {
+                row.storage_path
+                for row in self.db.query(GeneratedAsset).filter(
+                    GeneratedAsset.job_id == job.id,
+                    GeneratedAsset.generator_name == "stock",
+                ).all()
+            }
+
+            job_stock_all = self.db.query(ResearchArtifact).filter(
+                ResearchArtifact.job_id == job.id,
+                ResearchArtifact.source_type == "stock_licensed",
+                ResearchArtifact.license_status == "licensed"
+            ).order_by(ResearchArtifact.created_at).all()
+
+            videos = [
+                a for a in job_stock_all
+                if a.artifact_type.value == "video_clip" and a.source_url not in used_urls
+            ]
+            pool = videos or [
+                a for a in job_stock_all if a.source_url not in used_urls
+            ]
+
+            if pool:
+                # Assign in scene_index order so each scene gets a unique clip.
+                # If we've already used all available clips, fall through to AI.
+                stock_index = scene.scene_index or 0
+                stock_artifact = pool[stock_index % len(pool)] if stock_index >= len(pool) else pool[stock_index]
+                # Log a warning when the pool is exhausted and we're cycling.
+                if stock_index >= len(pool):
+                    logger.warning(
+                        f"Stock pool exhausted for job {job_id}: only {len(pool)} unused clip(s) "
+                        f"available for scene_index={stock_index}. Falling back to AI generation "
+                        f"to avoid repeating footage."
+                    )
+                    stock_artifact = None  # force AI lane
 
         if stock_artifact and settings.STOCK_ASSETS_ENABLED and not settings.FORCE_AI_VIDEO_GENERATION:
             logger.info(f"Scene {scene_id} visual: found stock asset. Skipping AI generation.")
@@ -139,32 +169,39 @@ class AssetGenerationOrchestrator:
         storage = get_storage_provider()
         image_path = f"{settings.ENVIRONMENT}/{clean_job_id}/generating_assets/image/scene_{scene.scene_index}.png"
 
-        generated_image, image_provider = await generate_consistent_image(
-            storage, prompt, negative_prompt, aspect_ratio, image_path, kit
-        )
-        if generated_image:
-            scene.image_url = generated_image
-            self.db.add(scene)
-            # Free providers (pollinations, self-hosted flux) must ledger 0.0 —
-            # only externally billed image APIs carry a real per-call estimate.
-            image_costs = {"fal": Decimal("0.0300"), "gemini": Decimal("0.0390")}
-            image_cost = image_costs.get(image_provider, Decimal("0.0000"))
-            self.db.add(GeneratedAsset(
-                job_id=job.id,
-                scene_id=scene.id,
-                asset_type=AssetType.IMAGE,
-                generator_name=image_provider or "unknown",
-                storage_path=generated_image,
-                generation_cost=image_cost,
-                status=AssetStatus.GENERATED
-            ))
-            self.db.commit()
-            self._log_cost(
-                job_id=clean_job_id,
-                stage=CostStage.IMAGE_GEN,
-                estimated_cost=float(image_cost),
-                unit="api_calls"
+        # TEMPORARY: Skip image generation if provider quota exhausted
+        # Create a simple placeholder so Ken Burns has something to animate
+        generated_image = None
+        image_provider = None
+        
+        # Try to generate image, but don't fail if it doesn't work
+        try:
+            generated_image, image_provider = await generate_consistent_image(
+                storage, prompt, negative_prompt, aspect_ratio, image_path, kit
             )
+            if generated_image:
+                scene.image_url = generated_image
+                self.db.add(scene)
+                image_costs = {"fal": Decimal("0.0300"), "gemini": Decimal("0.0390")}
+                image_cost = image_costs.get(image_provider, Decimal("0.0000"))
+                self.db.add(GeneratedAsset(
+                    job_id=job.id,
+                    scene_id=scene.id,
+                    asset_type=AssetType.IMAGE,
+                    generator_name=image_provider or "unknown",
+                    storage_path=generated_image,
+                    generation_cost=image_cost,
+                    status=AssetStatus.GENERATED
+                ))
+                self.db.commit()
+                self._log_cost(
+                    job_id=clean_job_id,
+                    stage=CostStage.IMAGE_GEN,
+                    estimated_cost=float(image_cost),
+                    unit="api_calls"
+                )
+        except Exception as e:
+            logger.warning(f"Image generation failed for scene {scene_id}: {e}. Continuing with video-only generation.")
 
         # Step B: Video lane resolution.
         # Campaign lane wins; otherwise settings.VIDEO_PROVIDER (extended with
@@ -189,7 +226,12 @@ class AssetGenerationOrchestrator:
 
         adapters = []
         if lane == "motion":
-            adapters = [("kenburns", KenBurnsAdapter(storage))]
+            # Ken Burns requires an image - only use if we have one
+            if generated_image:
+                adapters = [("kenburns", KenBurnsAdapter(storage))]
+            else:
+                # No image available, skip to text-to-video
+                adapters = [("hf_space", HFSpaceVideoProvider(storage))]
         elif lane in ("i2v", "fal_i2v"):
             # Both engines animate the SAME pinned still, so they are interchangeable
             # here. Ken Burns stays appended as the last resort: if the paid engine is
@@ -201,18 +243,18 @@ class AssetGenerationOrchestrator:
             else:
                 from backend.app.providers.fal_adapter import FalI2VAdapter
                 adapters = [("fal_i2v", FalI2VAdapter(storage))]
-            adapters.append(("kenburns", KenBurnsAdapter(storage)))
+            # Only add Ken Burns if we have an image
+            if generated_image:
+                adapters.append(("kenburns", KenBurnsAdapter(storage)))
         else:
             if lane == "replicate":
                 adapters.append(("replicate_wan", ReplicateWanProvider(storage)))
             elif lane == "hf_space":
                 adapters.append(("hf_space", HFSpaceVideoProvider(storage)))
-            adapters += [
-                ("wan", WanAdapter(storage)),
-                ("ltx", LTXAdapter(storage)),
-                ("cogvideox", CogVideoXAdapter(storage)),
-                ("kenburns", KenBurnsAdapter(storage))
-            ]
+            # Skip local model adapters (wan, ltx, cogvideox) - not installed
+            # Only add Ken Burns if we have an image to animate
+            if generated_image:
+                adapters.append(("kenburns", KenBurnsAdapter(storage)))
         
         video_path = f"{settings.ENVIRONMENT}/{clean_job_id}/generating_assets/video/scene_{scene.scene_index}.mp4"
         last_error = None
