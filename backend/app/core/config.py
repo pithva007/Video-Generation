@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     JWT_SECRET: str = "super_secret_signing_key_change_me_in_production_1234567890"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
-    CORS_ALLOWED_ORIGINS: str = "http://localhost:3000"
+    CORS_ALLOWED_ORIGINS: str = "http://localhost:3000,https://video-generation-rhfp.vercel.app"
     TRUSTED_HOSTS: str = "localhost,127.0.0.1,testserver"
 
     # Databases

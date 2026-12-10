@@ -89,6 +89,20 @@ def _progress_for(job_status: JobStatus) -> int:
     return progress_map.get(job_status, 0)
 
 
+@router.get("/projects", response_model=List[ProjectResponse])
+async def list_projects_simple(
+    project_service: ProjectService = Depends(get_project_service),
+    db: Session = Depends(get_db)
+) -> List[ProjectResponse]:
+    """
+    Lists all projects for the default workspace without requiring authentication.
+    """
+    user_id, workspace_id = get_or_create_default_workspace(db)
+    
+    projects = await project_service.get_workspace_projects(workspace_id)
+    return projects
+
+
 @router.post("/projects", response_model=ProjectResponse)
 async def create_project_simple(
     payload: ProjectCreate,
