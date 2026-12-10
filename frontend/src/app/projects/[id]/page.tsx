@@ -37,7 +37,7 @@ export default function ProjectRedirectPage() {
   }, [jobs, isLoading, projectId, router]);
 
   return (
-    <PageWrapper requireAuth={true}>
+    <PageWrapper requireAuth={false}>
       <div className="flex h-64 items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="h-6 w-6 animate-spin text-accent" />

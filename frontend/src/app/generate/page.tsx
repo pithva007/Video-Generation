@@ -6,7 +6,7 @@ import { PageWrapper } from "../../components/layout/PageWrapper";
 
 export default function GeneratePage() {
   return (
-    <PageWrapper requireAuth={true}>
+    <PageWrapper requireAuth={false}>
       <div className="py-6">
         <GenerateForm />
       </div>

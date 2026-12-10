@@ -19,7 +19,7 @@ export default function ProjectsPage() {
   });
 
   return (
-    <PageWrapper requireAuth={true}>
+    <PageWrapper requireAuth={false}>
       <div className="space-y-6">
         {/* Title Header */}
         <div className="flex items-center justify-between border-b border-border pb-4">

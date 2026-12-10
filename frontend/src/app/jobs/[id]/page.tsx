@@ -15,7 +15,7 @@ export default function JobDetailPage() {
   const { data: job, isLoading, error } = useJobPolling(jobId);
 
   return (
-    <PageWrapper requireAuth={true}>
+    <PageWrapper requireAuth={false}>
       <div className="space-y-6">
         {/* Top Breadcrumb Header */}
         <div className="flex items-center justify-between border-b border-border pb-4">

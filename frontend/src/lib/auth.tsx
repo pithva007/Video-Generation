@@ -33,42 +33,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   const loadUserData = async () => {
-    // Waitlist deploy has no auth backend — don't call /api/auth/me (it 401s and
-    // triggers a redirect that hangs the page). Treat as logged-out and finish.
-    if (WAITLIST_MODE) {
-      setUser(null);
-      setWorkspaces([]);
-      setActiveWorkspace(null);
-      setActiveWorkspaceId(null);
-      setIsLoading(false);
-      return;
-    }
-    try {
-      // Fetch user profile
-      const profile = await api.auth.me();
-      setUser(profile);
-
-      // Fetch workspaces
-      const workspaceList = await api.workspaces.list();
-      setWorkspaces(workspaceList);
-
-      // Restore active workspace selection
-      if (workspaceList.length > 0) {
-        const storedWorkspaceId = localStorage.getItem("active_workspace_id");
-        const found = workspaceList.find(w => w.id === storedWorkspaceId) || workspaceList[0];
-        setActiveWorkspace(found);
-        setActiveWorkspaceId(found.id);
-        localStorage.setItem("active_workspace_id", found.id);
-      }
-    } catch (err) {
-      // Not logged in or invalid token
-      setUser(null);
-      setWorkspaces([]);
-      setActiveWorkspace(null);
-      setActiveWorkspaceId(null);
-    } finally {
-      setIsLoading(false);
-    }
+    // Skip all authentication - no-auth mode enabled
+    setUser(null);
+    setWorkspaces([]);
+    setActiveWorkspace(null);
+    setActiveWorkspaceId(null);
+    setIsLoading(false);
+    return;
   };
 
   useEffect(() => {

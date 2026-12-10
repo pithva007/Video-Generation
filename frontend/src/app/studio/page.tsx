@@ -31,7 +31,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <PageWrapper requireAuth={true}>
+    <PageWrapper requireAuth={false}>
       <div className="space-y-10">
         {/* Hero band */}
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6 border-b border-border pb-9">

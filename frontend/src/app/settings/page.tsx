@@ -87,7 +87,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <PageWrapper requireAuth={true}>
+    <PageWrapper requireAuth={false}>
       <div className="space-y-8 max-w-4xl mx-auto">
         <div className="flex items-center gap-2 border-b border-border pb-4">
           <Settings className="h-5 w-5 text-accent" />

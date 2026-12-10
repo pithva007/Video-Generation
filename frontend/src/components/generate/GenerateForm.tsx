@@ -64,10 +64,7 @@ export function GenerateForm() {
 
   const onSubmit = async (data: GenerateFields) => {
     setError(null);
-    if (!activeWorkspace) {
-      setError("Your workspace is still loading, please try again in a moment.");
-      return;
-    }
+    // Allow submission even without activeWorkspace (no-auth mode)
     try {
       // 1. Create project
       const project = await api.projects.create({
@@ -84,7 +81,7 @@ export function GenerateForm() {
       // 3. Redirect immediately to the job progress page
       router.push(`/jobs/${job.id}`);
     } catch (err: any) {
-      setError(err.message || "Failed to initiate video generation. Please verify your workspace.");
+      setError(err.message || "Failed to initiate video generation. Please try again.");
     }
   };
 
@@ -246,13 +243,13 @@ export function GenerateForm() {
         {/* Submit button */}
         <button
           type="submit"
-          disabled={isSubmitting || isAuthLoading || !activeWorkspace}
+          disabled={isSubmitting}
           className="flex w-full items-center justify-center rounded-card bg-accent pt-3 pb-2.5 font-display text-[19px] font-extrabold uppercase tracking-[.02em] text-accent-ink transition-all hover:brightness-110 focus:outline-none disabled:opacity-50 mt-8"
         >
-          {isSubmitting || isAuthLoading ? (
+          {isSubmitting ? (
             <Loader2 className="h-4 w-4 animate-spin mr-2" />
           ) : null}
-          <span>{isAuthLoading ? "Loading workspace…" : "Generate Video →"}</span>
+          <span>{isSubmitting ? "Generating..." : "Generate Video →"}</span>
         </button>
       </form>
     </div>
