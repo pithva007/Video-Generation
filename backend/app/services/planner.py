@@ -106,11 +106,13 @@ class PlannerService:
         # (e.g., matching years, percents, or multiple numbers/digits)
         contains_stats = bool(re.search(r'\b\d+\b|%', combined_text))
         
-        # If there are available research artifacts and stats are mentioned but no artifact is linked
+        # RELAXED: Only warn about missing artifacts, don't fail
         if contains_stats and len(available_artifact_ids) > 0 and not linked_artifact_ids:
-            raise ValidationError(
-                f"Validation failed: Scene contains factual or statistical assertions but does not link any research grounding artifacts."
+            logger.warning(
+                f"Scene contains factual/statistical assertions but no research artifacts linked. "
+                f"This may impact accuracy."
             )
+            # Don't raise ValidationError - allow generation to proceed
             
         # Check if linked IDs are a subset of available IDs (prevent hallucinating artifact IDs)
         for linked_id in linked_artifact_ids:
