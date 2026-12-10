@@ -50,12 +50,8 @@ async function request<T>(
     headers,
   });
 
-  if (response.status === 401) {
-    if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
-      window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
-    }
-    throw new ApiClientError("Unauthorized", 401);
-  }
+  // Skip 401 redirects - no-auth mode
+  // if (response.status === 401) { ... }
 
   if (!response.ok) {
     let details: any = null;
@@ -132,7 +128,9 @@ export const api = {
       aspect_ratio: string;
       style: string;
     }): Promise<Project> => {
-      return request("/api/proxy/projects", {
+      // Use simple no-auth endpoint
+      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8000";
+      return request(`${backendUrl}/api/v1/simple/projects`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -154,7 +152,9 @@ export const api = {
     },
 
     create: async (data: { project_id: string }): Promise<Job> => {
-      return request("/api/proxy/jobs", {
+      // Use simple no-auth endpoint
+      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8000";
+      return request(`${backendUrl}/api/v1/simple/jobs`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -162,11 +162,22 @@ export const api = {
     },
 
     get: async (id: string): Promise<Job> => {
-      return request(`/api/proxy/jobs/${id}`, { method: "GET" }, JobSchema);
+      // Use simple no-auth endpoint
+      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8000";
+      return request(`${backendUrl}/api/v1/simple/jobs/${id}`, {
+        method: "GET"
+      }, JobSchema);
     },
 
     getOutput: async (id: string): Promise<{ job_id: string; video_url: string; subtitle_url?: string | null }> => {
-      return request(`/api/proxy/jobs/${id}/output`, { method: "GET" });
+      // Use direct video endpoint that doesn't require authentication
+      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8000";
+      const videoUrl = `${backendUrl}/api/v1/simple/jobs/${id}/video`;
+      return {
+        job_id: id,
+        video_url: videoUrl,
+        subtitle_url: null
+      };
     },
     
     getAssets: async (id: string): Promise<any[]> => {
