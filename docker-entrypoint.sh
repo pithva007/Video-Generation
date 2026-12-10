@@ -9,6 +9,12 @@ case "$1" in
     echo "Starting backend API server..."
     echo "Port: ${PORT:-8000}"
     echo "Bind: 0.0.0.0:${PORT:-8000}"
+    
+    # Run migrations on startup (since pre-deploy not available on free tier)
+    echo "Running database migrations..."
+    alembic -c configs/alembic.ini upgrade head || echo "Migration failed or already up to date"
+    
+    echo "Starting gunicorn..."
     exec gunicorn -k uvicorn.workers.UvicornWorker -c backend/app/core/gunicorn_config.py backend.app.main:app
     ;;
   worker)
