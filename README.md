@@ -154,4 +154,4 @@ Please refer to [claude.md](file:///Users/khushpithva/Documents/Projects/Video-G
 ## 📄 License
 
 This project is licensed under the MIT License - see the [LICENSE](file:///Users/khushpithva/Documents/Projects/Video-Generation/LICENSE) file for details.
-# video-gen
+
