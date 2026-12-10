@@ -19,7 +19,8 @@ from backend.app.providers.llm import LLMCompletionRequest, LLMCompletionRespons
 
 logger = logging.getLogger(__name__)
 
-GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
+# Use v1 API for stable models like gemini-1.5-flash
+GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1"
 
 
 class GeminiLLMProvider(LLMProvider):

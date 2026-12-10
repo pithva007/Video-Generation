@@ -197,8 +197,8 @@ class Settings(BaseSettings):
     MUSIC_PROVIDER: str = "silent"
     MUSIC_LIBRARY_DIR: str = "/workspace/assets/music"
 
-    # Gemini free-tier TEXT model (Task 4) — image quota is zero, text is fine
-    GEMINI_TEXT_MODEL: str = "gemini-2.0-flash"
+    # Gemini TEXT model - using gemini-pro (most widely available)
+    GEMINI_TEXT_MODEL: str = "gemini-pro"
     # Ordered LLM fallback chain; each entry must have its key configured
     LLM_PROVIDER_ORDER: str = "groq,gemini"
     # Per-scene visual-prompt refinement makes ONE extra LLM call per scene
