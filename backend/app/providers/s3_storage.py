@@ -66,8 +66,9 @@ class S3StorageProvider(StorageProvider):
                 Body=data.getvalue(),
                 ContentType=content_type
             )
-            # Return resolving S3 public path or file mock
-            return f"{self.endpoint_url}/{self.bucket_name}/{file_path}"
+            # Return the S3 object key (file_path) for database storage
+            # The download method expects just the key, not a full URL
+            return file_path
         except ClientError as e:
             raise StorageError(f"Failed uploading file to S3: {e}")
 
