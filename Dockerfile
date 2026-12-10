@@ -1,9 +1,8 @@
 # ==============================================================================
-# MULTI-STAGE DOCKERFILE - PYTHON BACKEND & CELERY WORKERS
+# DOCKERFILE - PYTHON BACKEND & CELERY WORKERS
 # ==============================================================================
 
-# Base image with system dependencies
-FROM python:3.12-slim AS base
+FROM python:3.12-slim
 
 # Install system dependencies, including FFmpeg and graphics libraries
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -23,17 +22,6 @@ WORKDIR /workspace
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# --- Development Target ---
-FROM base AS development
-ENV PYTHONUNBUFFERED=1
-ENV PYTHONDONTWRITEBYTECODE=1
-CMD ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
-
-# --- Production Target ---
-FROM base AS production
-ENV PYTHONUNBUFFERED=1
-ENV PYTHONDONTWRITEBYTECODE=1
-
 # Copy project files
 COPY backend/ /workspace/backend/
 COPY prompts/ /workspace/prompts/
@@ -42,15 +30,17 @@ COPY configs/ /workspace/configs/
 COPY scripts/ /workspace/scripts/
 COPY pyproject.toml /workspace/pyproject.toml
 
-# Copy entrypoint script
+# Copy entrypoint script and make it executable
 COPY docker-entrypoint.sh /workspace/docker-entrypoint.sh
 RUN chmod +x /workspace/docker-entrypoint.sh
 
-# Set python path
+# Set environment variables
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONPATH=/workspace
 
 # Set entrypoint
 ENTRYPOINT ["/workspace/docker-entrypoint.sh"]
 
-# Default command runs the production FastAPI application
+# Default command runs the backend
 CMD ["backend"]
