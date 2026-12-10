@@ -51,10 +51,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.add_middleware(
-    TrustedHostMiddleware,
-    allowed_hosts=trusted_hosts,
-)
+# TrustedHostMiddleware disabled for Render deployment
+# Render's internal health checks come from various IPs
+# Re-enable in production with proper host list
+# app.add_middleware(
+#     TrustedHostMiddleware,
+#     allowed_hosts=trusted_hosts,
+# )
 
 app.add_middleware(
     GZipMiddleware,
