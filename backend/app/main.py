@@ -223,6 +223,10 @@ app.include_router(users_router, prefix="/api/v1")
 app.include_router(storage_router, prefix="/api/v1")
 app.include_router(metrics_router, prefix="/api/v1")
 
+# Simple no-auth endpoints for quick access
+from backend.app.api.simple import router as simple_router
+app.include_router(simple_router, prefix="/api/v1")
+
 # Mount health checks both at root (for system probes) and under v1 group
 app.include_router(health_router)
 app.include_router(health_router, prefix="/api/v1")
