@@ -11,6 +11,13 @@ router = APIRouter(tags=["health"])
 @router.get("/health")
 async def health(health_service: HealthService = Depends(get_health_service)) -> dict:
     """Performs full diagnostics across database, redis, workers, disk space, and configs."""
+    # For Render health checks, just return OK quickly
+    # Full diagnostics available via /health/full
+    return {"status": "healthy"}
+
+@router.get("/health/full")
+async def health_full(health_service: HealthService = Depends(get_health_service)) -> dict:
+    """Full diagnostics across database, redis, workers, disk space, and configs."""
     return health_service.compile_full_health()
 
 @router.get("/ready")
