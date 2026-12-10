@@ -42,8 +42,15 @@ COPY configs/ /workspace/configs/
 COPY scripts/ /workspace/scripts/
 COPY pyproject.toml /workspace/pyproject.toml
 
+# Copy entrypoint script
+COPY docker-entrypoint.sh /workspace/docker-entrypoint.sh
+RUN chmod +x /workspace/docker-entrypoint.sh
+
 # Set python path
 ENV PYTHONPATH=/workspace
 
+# Set entrypoint
+ENTRYPOINT ["/workspace/docker-entrypoint.sh"]
+
 # Default command runs the production FastAPI application
-CMD ["gunicorn", "-k", "uvicorn.workers.UvicornWorker", "-c", "backend/app/core/gunicorn_config.py", "backend.app.main:app"]
+CMD ["backend"]
