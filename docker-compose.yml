@@ -35,8 +35,10 @@ services:
       retries: 5
 
   # --- MinIO Object Storage (S3-compatible) ---
+  # Note: Using pgsty/silo as MinIO discontinued community images in Oct 2025
+  # This is a maintained drop-in replacement that's fully compatible
   minio:
-    image: minio/minio:latest
+    image: pgsty/silo:latest
     container_name: vg_minio
     restart: always
     ports:
