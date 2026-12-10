@@ -1,11 +1,14 @@
 # ==============================================================================
 # GUNICORN PRODUCTION SERVER CONFIGURATION
 # ==============================================================================
-import multiprocessing
 import os
 
-bind = f"{os.getenv('HOST', '0.0.0.0')}:{os.getenv('PORT', '8000')}"
-workers = int(os.getenv("GUNICORN_WORKERS", multiprocessing.cpu_count() * 2 + 1))
+# Render sets PORT dynamically, default to 8000 for local
+port = os.getenv('PORT', '8000')
+bind = f"0.0.0.0:{port}"
+
+# Free tier has limited RAM - use minimal workers
+workers = int(os.getenv("WEB_CONCURRENCY", "2"))  # Default to 2 workers for free tier
 worker_class = "uvicorn.workers.UvicornWorker"
 timeout = int(os.getenv("GUNICORN_TIMEOUT", 120))
 keepalive = 5
