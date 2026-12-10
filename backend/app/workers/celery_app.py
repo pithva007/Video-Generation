@@ -1,8 +1,21 @@
 import os
+import ssl
 from celery import Celery
 
 # Load configurations from environment
 redis_url = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+
+# Configure SSL for rediss:// connections (Upstash, Render Redis, etc.)
+broker_use_ssl = None
+redis_backend_use_ssl = None
+
+if redis_url.startswith("rediss://"):
+    broker_use_ssl = {
+        'ssl_cert_reqs': ssl.CERT_NONE
+    }
+    redis_backend_use_ssl = {
+        'ssl_cert_reqs': ssl.CERT_NONE
+    }
 
 # Initialize Celery app
 celery_app = Celery(
@@ -27,6 +40,8 @@ celery_app = Celery(
 
 # Standard configurations
 celery_app.conf.update(
+    broker_use_ssl=broker_use_ssl,
+    redis_backend_use_ssl=redis_backend_use_ssl,
     task_serializer="json",
     accept_content=["json"],
     result_serializer="json",

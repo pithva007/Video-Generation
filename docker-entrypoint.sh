@@ -7,7 +7,9 @@ set -e
 case "$1" in
   backend)
     echo "Starting backend API server..."
-    exec gunicorn -k uvicorn.workers.UvicornWorker -c backend/app/core/gunicorn_config.py backend.app.main:app
+    # Use PORT from environment (Render sets this)
+    export PORT=${PORT:-8000}
+    exec gunicorn -k uvicorn.workers.UvicornWorker -c backend/app/core/gunicorn_config.py --bind 0.0.0.0:${PORT} backend.app.main:app
     ;;
   worker)
     echo "Starting Celery worker..."
