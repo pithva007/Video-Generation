@@ -2,6 +2,7 @@
 Simplified no-auth API endpoints for quick video generation without user accounts.
 This module provides a streamlined interface that automatically creates/reuses a default workspace.
 """
+import secrets
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
@@ -19,7 +20,6 @@ from uuid import UUID
 router = APIRouter(prefix="/simple", tags=["simple"])
 
 DEFAULT_USER_EMAIL = "demo@localhost"
-DEFAULT_USER_PASSWORD = "demo123"
 DEFAULT_WORKSPACE_NAME = "Default Workspace"
 
 
@@ -41,7 +41,7 @@ def get_or_create_default_workspace(db: Session) -> tuple[str, str]:
         from backend.app.core.security import get_password_hash
         user = User(
             email=DEFAULT_USER_EMAIL,
-            hashed_password=get_password_hash(DEFAULT_USER_PASSWORD),
+            hashed_password=get_password_hash(secrets.token_urlsafe(32)),
             is_active=True
         )
         db.add(user)
