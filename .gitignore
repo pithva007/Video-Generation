@@ -127,6 +127,7 @@ yarn-error.log*
 .next/
 out/
 .pnpm-debug.log*
+*.tsbuildinfo
 
 # MacOS
 .DS_Store
